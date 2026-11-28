@@ -8,7 +8,7 @@ namespace SageEditor
 {
     // Aba Problemas do Painel: os problemas do código encontrados pela análise do Sage (VbaLinter),
     // sem compilar e sem mexer no projeto. Roda pelo botão Verificar da aba, ao abrir a aba pela
-    // primeira vez e ao salvar uma pasta de trabalho (VBProject.Saved passa de falso a verdadeiro).
+    // primeira vez e sempre que uma pasta de trabalho é salva (Poll).
     // Projetos protegidos por senha ficam de fora (o código deles não pode ser lido).
     static class Problems
     {
@@ -77,14 +77,20 @@ namespace SageEditor
             catch (Exception ex) { Log.Error(ex); }
         }
 
-        // Pelo timer do Connect (a cada ~1 s): verifica de novo quando uma pasta de trabalho é salva
-        // Cada projeto pela identidade do objeto COM (o nome do arquivo muda no Salvar como)
+        // Pelo timer do Connect (a cada ~0,5 s): verifica de novo sempre que uma pasta de trabalho é
+        // salva. Duas pistas, por projeto (pela identidade do objeto COM: o nome do arquivo muda no
+        // Salvar como):
+        //   - o VBProject.Saved passa de falso a verdadeiro;
+        //   - a data de gravação do arquivo muda. Editar e salvar entre duas conferências (digitar e
+        //     apertar Ctrl+S logo em seguida) deixava o Saved verdadeiro nas duas, e a verificação
+        //     não rodava. A data muda em todo salvamento: pelo VBE, pelo Excel, no Salvar como.
         static readonly Dictionary<IntPtr, bool> saved = new Dictionary<IntPtr, bool>();
+        static readonly Dictionary<IntPtr, DateTime> written = new Dictionary<IntPtr, DateTime>();
         static int tick;
 
         public static void Poll()
         {
-            if (Vbe == null || ++tick % 7 != 0) return;
+            if (Vbe == null || ++tick % 3 != 0) return;
             bool changed = false;
             HashSet<IntPtr> seen = new HashSet<IntPtr>();
             try
@@ -96,12 +102,32 @@ namespace SageEditor
                     bool before;
                     if (saved.TryGetValue(key, out before) && !before && now) changed = true;
                     saved[key] = now;
+                    DateTime time = WriteTime(project), last;
+                    if (time != DateTime.MinValue)
+                    {
+                        if (written.TryGetValue(key, out last) && last != time) changed = true;
+                        written[key] = time;
+                    }
                     seen.Add(key);
                 }
             }
             catch (Exception) { return; } // VBE ocupado: confere na próxima vez
             foreach (IntPtr key in new List<IntPtr>(saved.Keys)) if (!seen.Contains(key)) saved.Remove(key);
+            foreach (IntPtr key in new List<IntPtr>(written.Keys)) if (!seen.Contains(key)) written.Remove(key);
             if (changed) Run();
+        }
+
+        // A data de gravação do arquivo do projeto (MinValue: ainda não salvo, ou sem acesso)
+        static DateTime WriteTime(dynamic project)
+        {
+            try
+            {
+                string file = project.FileName; // erro numa pasta nova, nunca salva
+                if (string.IsNullOrEmpty(file)) return DateTime.MinValue;
+                System.IO.FileInfo info = new System.IO.FileInfo(file);
+                return info.Exists ? info.LastWriteTimeUtc : DateTime.MinValue;
+            }
+            catch (Exception) { return DateTime.MinValue; }
         }
 
         static IntPtr Identity(object o)

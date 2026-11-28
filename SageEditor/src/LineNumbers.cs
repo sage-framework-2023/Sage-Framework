@@ -305,10 +305,32 @@ namespace SageEditor
 
         // Window.HWnd vem 0 para janelas de código; o título da janela é igual ao
         // Window.Caption do CodePane ("Módulo1 (Código)").
+        // O CodePane achado para cada janela, com o título de quando foi achado. Cada passo da roda
+        // e cada pintura pedem o CodePane: percorrer o Vbe.CodePanes (duas chamadas COM por
+        // janela aberta) a cada vez deixava a rolagem lenta. A janela fechada é destruída (a
+        // reaberta é outra); o título mudado (outra janela no mesmo hwnd, prefixo do projeto)
+        // procura de novo.
+        static readonly Dictionary<IntPtr, KeyValuePair<string, object>> found = new Dictionary<IntPtr, KeyValuePair<string, object>>();
+
         static dynamic PaneFor(IntPtr hwnd)
         {
             string title = TitleOf(hwnd);
             if (title.Length == 0) return null;
+            KeyValuePair<string, object> known;
+            if (found.TryGetValue(hwnd, out known) && known.Key == title) return known.Value;
+            object pane = SearchPane(title);
+            if (pane != null)
+            {
+                if (found.Count > 50)
+                    foreach (IntPtr h in new List<IntPtr>(found.Keys)) if (!Native.IsWindow(h)) found.Remove(h);
+                found[hwnd] = new KeyValuePair<string, object>(title, pane);
+            }
+            else found.Remove(hwnd);
+            return pane;
+        }
+
+        static dynamic SearchPane(string title)
+        {
             try
             {
                 foreach (dynamic pane in Vbe.CodePanes)

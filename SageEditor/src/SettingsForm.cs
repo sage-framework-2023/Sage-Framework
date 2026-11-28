@@ -159,6 +159,8 @@ namespace SageEditor
             group = featureItems;
             AddOnOff(Strings.MultiCursor, Strings.MultiCursorDescription, Strings.MultiCursorKeywords, Settings.MultiCursor,
                 delegate(bool on) { Settings.MultiCursor = on; });
+            AddOnOff(Strings.FindBar, Strings.FindBarDescription, Strings.FindBarKeywords, Settings.FindBar,
+                delegate(bool on) { Settings.FindBar = on; });
             AddChoice(Strings.Errors, Strings.ErrorsDescription, Strings.ErrorsKeywords,
                 new string[] { Strings.ErrorsStop, Strings.ErrorsDebug, Strings.Off },
                 Settings.Errors == Settings.ErrorMode.Debug ? Strings.ErrorsDebug : Settings.Errors == Settings.ErrorMode.Off ? Strings.Off : Strings.ErrorsStop,

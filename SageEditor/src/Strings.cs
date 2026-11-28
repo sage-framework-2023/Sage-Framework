@@ -15,7 +15,12 @@ namespace SageEditor
         public static string Language; // "pt" ou "en"
 
         // Menu Sage
-        public static string MenuSettings, MenuView, MenuExplorer, MenuPanel;
+        public static string MenuSettings, MenuView, MenuExplorer, MenuPanel, MenuFind;
+
+        // Barra de pesquisa
+        public static string FindBar, FindBarDescription, FindBarKeywords, FindCount, FindNoResults, FindReplaced, FindCue, ReplaceCue;
+        public static string FindTipCase, FindTipWord, FindTipRegex, FindTipPrevious, FindTipNext, FindTipSelection, FindTipClose,
+            FindTipToggle, FindTipPreserve, FindTipReplace, FindTipReplaceAll;
 
         // Configurações
         public static string SettingsTitle, SearchCue, UserTab, NoResults;
@@ -94,6 +99,7 @@ namespace SageEditor
             MenuView = "&Exibir";
             MenuExplorer = "E&xplorador";
             MenuPanel = "&Painel";
+            MenuFind = "&Localizar";
 
             SettingsTitle = "Configurações - Sage";
             SearchCue = "Pesquisar configurações";
@@ -201,6 +207,28 @@ namespace SageEditor
                 "Ctrl+Alt+Seta para Cima/Baixo acrescenta na linha de cima/de baixo, Shift+Alt+arrastar seleciona em coluna " +
                 "e Esc volta a um cursor. O Ctrl+Z do VBE não desfaz essas edições.";
             MultiCursorKeywords = "cursores cursor múltiplos vários coluna seleção multi cursor column selection";
+            FindBar = "Barra de Pesquisa";
+            FindBarDescription = "As teclas de Localizar e Substituir do VBE abrem uma barra no canto da janela de código, " +
+                "com maiúsculas (Alt+C), palavra inteira (Alt+W), expressão regular (Alt+R), localizar na seleção (Alt+L), " +
+                "substituir e as ocorrências destacadas. F3 e Shift+F3 andam pelas ocorrências; Ctrl+F3 leva a palavra no cursor para a barra. " +
+                "Desligada, as teclas abrem as caixas do VBE, que também continuam no menu Editar.";
+            FindBarKeywords = "localizar pesquisar procurar busca barra find search regex";
+            FindCount = "{0} de {1}";
+            FindNoResults = "Sem resultados";
+            FindReplaced = "{0} substituídas";
+            FindCue = "Localizar";
+            ReplaceCue = "Substituir";
+            FindTipCase = "Diferenciar Maiúsculas e Minúsculas (Alt+C)";
+            FindTipWord = "Coincidir Palavra Inteira (Alt+W)";
+            FindTipRegex = "Usar Expressão Regular (Alt+R)";
+            FindTipPrevious = "Ocorrência Anterior ({0})";
+            FindTipNext = "Próxima Ocorrência ({0})";
+            FindTipSelection = "Localizar na Seleção (Alt+L)\nSem seleção: no procedimento do cursor";
+            FindTipClose = "Fechar (Esc)";
+            FindTipToggle = "Alternar Substituir ({0})";
+            FindTipPreserve = "Preservar Maiúsculas e Minúsculas (Alt+P)";
+            FindTipReplace = "Substituir (Enter)\nO Ctrl+Z do VBE não desfaz a substituição.";
+            FindTipReplaceAll = "Substituir Tudo (Ctrl+Alt+Enter)\nO Ctrl+Z do VBE não desfaz a substituição.";
 
             DefaultTheme = "Light (Padrão do VBA)";
 
@@ -240,6 +268,7 @@ namespace SageEditor
             MenuView = "&View";
             MenuExplorer = "E&xplorer";
             MenuPanel = "&Panel";
+            MenuFind = "&Find";
 
             SettingsTitle = "Settings - Sage";
             SearchCue = "Search settings";
@@ -347,6 +376,28 @@ namespace SageEditor
                 "Ctrl+Alt+Up/Down adds one on the line above/below, Shift+Alt+drag selects a column " +
                 "and Esc goes back to one cursor. The VBE's Ctrl+Z does not undo these edits.";
             MultiCursorKeywords = "multi cursor cursors multiple column selection";
+            FindBar = "Find Bar";
+            FindBarDescription = "The VBE's Find and Replace keys open a bar in the corner of the code window, " +
+                "with match case (Alt+C), whole word (Alt+W), regular expression (Alt+R), find in selection (Alt+L), " +
+                "replace and the matches highlighted. F3 and Shift+F3 move through the matches; Ctrl+F3 puts the word at the cursor in the bar. " +
+                "Off, the keys open the VBE's boxes, which also stay in the Edit menu.";
+            FindBarKeywords = "find search bar regex";
+            FindCount = "{0} of {1}";
+            FindNoResults = "No results";
+            FindReplaced = "{0} replaced";
+            FindCue = "Find";
+            ReplaceCue = "Replace";
+            FindTipCase = "Match Case (Alt+C)";
+            FindTipWord = "Match Whole Word (Alt+W)";
+            FindTipRegex = "Use Regular Expression (Alt+R)";
+            FindTipPrevious = "Previous Match ({0})";
+            FindTipNext = "Next Match ({0})";
+            FindTipSelection = "Find in Selection (Alt+L)\nNo selection: in the procedure at the cursor";
+            FindTipClose = "Close (Esc)";
+            FindTipToggle = "Toggle Replace ({0})";
+            FindTipPreserve = "Preserve Case (Alt+P)";
+            FindTipReplace = "Replace (Enter)\nThe VBE's Ctrl+Z does not undo the replacement.";
+            FindTipReplaceAll = "Replace All (Ctrl+Alt+Enter)\nThe VBE's Ctrl+Z does not undo the replacement.";
 
             DefaultTheme = "Light (VBA Default)";
 

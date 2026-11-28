@@ -13,7 +13,7 @@ O que entrou em cada versão e o que está planejado. A versão segue `maior.men
 Ainda sem versão.
 
 ### Aba Problemas: próximos passos
-A aba existe desde a 1.6.0, com os erros de estrutura (encontrados lendo o texto, sem o compilador). Próximos passos, pela mesma análise própria (nada de compilar cópias):
+A aba existe desde a 1.6.0, com os erros de sintaxe e de estrutura (encontrados lendo o texto, sem o compilador). Próximos passos, pela mesma análise própria (nada de compilar cópias):
 
 - **Variável não definida** (com `Option Explicit`) e **Sub ou Function não definida**: lendo também os nomes das bibliotecas referenciadas (as bibliotecas de tipos delas), para não dar alarmes falsos.
 - **Aviso** (o código roda, mas provavelmente está errado): módulo sem `Option Explicit`; `Dim a, b As Long` (só o `b` é `Long`); variável ou parâmetro nunca usado; procedimento privado nunca chamado; `On Error Resume Next` sem `On Error GoTo 0`; nomes de antes da 1.5 (`Sage.StringS`...).
@@ -63,6 +63,13 @@ Ainda sem versão. Coisas que os UserForms não têm, ou têm de um jeito antigo
 - **Tabs**: abas no visual atual (o MultiPage do VBA tem visual antigo).
 - **Validação**: ícone de erro com a mensagem ao lado do controle inválido.
 
+## 1.7.0
+
+### SageEditor
+- **Barra de pesquisa e substituição** no canto superior direito da janela de código, no lugar das caixas *Localizar* e *Substituir*. As teclas de Localizar e Substituir do VBE a abrem (Localizar: Ctrl+L no VBE em português, Ctrl+F no inglês; o Sage lê do menu *Editar* qual é a tecla), já com a seleção ou a palavra no cursor. A pesquisa acontece enquanto se digita, a partir do cursor, com o contador ("3 de 12") e as outras ocorrências à vista contornadas no código. Opções: maiúsculas (**Aa**, Alt+C), palavra inteira (**ab**, Alt+W), expressão regular (**.\***, Alt+R) e localizar na seleção (**≡**, Alt+L; sem seleção, no procedimento do cursor). A seta à esquerda abre a linha de substituir: **Substituir** (Enter no campo, ou Ctrl+Shift+1) e **Substituir tudo** (Ctrl+Alt+Enter), com **AB** (Alt+P) para manter as maiúsculas e minúsculas de cada ocorrência e `$1`, `$2`... com expressão regular. O Ctrl+Z do VBE não desfaz a substituição. F3 e Shift+F3 só andam pelas ocorrências do texto da barra, também com a barra fechada, e Ctrl+F3 só leva a seleção ou a palavra no cursor para a barra. Cada botão mostra o que faz ao parar o mouse em cima. A barra e as dicas ficam nas cores do tema escolhido e mudam junto quando o tema é trocado nas Configurações. Também em **Sage > Exibir > Localizar**. O menu *Editar* continua abrindo as caixas do VBE, e *Editor: Barra de Pesquisa* nas Configurações devolve as teclas a elas.
+- Correção: a aba Problemas às vezes não verificava o código ao salvar, quando o arquivo era salvo logo depois de uma edição (digitar e apertar Ctrl+S em seguida). Agora ela verifica em todo salvamento, pelo VBE ou pelo Excel, inclusive no *Salvar como*.
+- A biblioteca aparece em *Ferramentas > Referências* como **Sage Framework 1.7**.
+
 ## 1.6.0
 
 ### SageEditor
@@ -76,6 +83,8 @@ Ainda sem versão. Coisas que os UserForms não têm, ou têm de um jeito antigo
 - Aba Terminal: a tela é uma caixa só, como num terminal comum, com o prompt e a linha de comando na última linha. Dá para selecionar e copiar qualquer trecho, inclusive da saída até a linha de comando; só a linha de comando pode ser editada. O clique direito tem *Copiar*, *Copiar Tudo*, *Colar* e *Selecionar Tudo*, e o Ctrl+A seleciona tudo.
 - Aba Terminal: o prompt sai na cor do texto do tema, e não mais na cor de destaque (azul).
 - O Painel (Ctrl+J, *Sage > Exibir > Painel*) abre sempre na aba **Terminal**.
+- Rolagem com a roda do mouse e o touchpad: linha a linha, e não mais de 3 em 3 linhas. Cada entalhe da roda rola cerca de 2,6 linhas, e a fração que sobra fica para o próximo. No touchpad (dois dedos), a rolagem acompanha o movimento com mais calma: um gesto de ponta a ponta rola cerca de 33 linhas. *Uma tela por vez*, nas configurações do mouse do Windows, continua valendo.
+- Correção: a rolagem com a roda do mouse ficou mais fluida. Com mouses de rolagem suave e touchpads, que mandam passos pequenos, o espaço depois da última linha às vezes aparecia no meio do código e a janela era rearranjada a cada passo. A janela de código também não procura mais o seu CodePane entre todos os abertos a cada passo e a cada pintura.
 - Correção: a aba Terminal às vezes abria sem o prompt e sem a linha de comando, e só aparecia depois de trocar de aba e voltar.
 - A biblioteca aparece em *Ferramentas > Referências* como **Sage Framework 1.6**.
 

@@ -32,3 +32,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Ícones da barra de pesquisa (SageEditor\res\codicon.ttf)
+---------------------------------------------------------
+Codicons, de @vscode/codicons 0.0.36, sem alterações
+https://github.com/microsoft/vscode-codicons
+
+case-sensitive, whole-word, regex, preserve-case, arrow-up, arrow-down, selection, close,
+chevron-right, chevron-down, replace e replace-all.
+
+Copyright (c) Microsoft Corporation. Licenciado sob a Creative Commons Attribution 4.0
+International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/legalcode

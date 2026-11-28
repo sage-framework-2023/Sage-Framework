@@ -23,6 +23,7 @@ namespace SageEditor
         public const string IconsKey = "sage.icons";
         public const string ExplorerKey = "sage.explorer";
         public const string ErrorsKey = "sage.errorsInTerminal";
+        public const string FindBarKey = "sage.findWidget";
         public const string LocaleKey = "locale"; // opcional: força o idioma ("pt-BR", "en"); senão, o do Office
 
         static readonly object sync = new object();
@@ -60,6 +61,13 @@ namespace SageEditor
         {
             get { return !string.Equals(Get(MultiCursorKey, "on"), "off", StringComparison.OrdinalIgnoreCase); }
             set { Set(MultiCursorKey, value ? "on" : "off"); }
+        }
+
+        // "on" (padrão) ou "off": as teclas de Localizar abrem a barra de pesquisa do Sage (FindBar)
+        public static bool FindBar
+        {
+            get { return !string.Equals(Get(FindBarKey, "on"), "off", StringComparison.OrdinalIgnoreCase); }
+            set { Set(FindBarKey, value ? "on" : "off"); }
         }
 
         // Ícones do vscode-icons na janela Projeto e nas abas: "on" (padrão) ou "off"

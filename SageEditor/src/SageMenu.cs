@@ -6,8 +6,8 @@ using System.Runtime.InteropServices.ComTypes;
 namespace SageEditor
 {
     // Menu "Sage" na barra de menus do VBE, entre "Janela" e "Ajuda":
-    //   Exibir > Explorador e Painel (marcados quando estão à vista; o clique abre ou fecha,
-    //            como o Ctrl+R e o Ctrl+J)
+    //   Exibir > Explorador, Painel e Localizar (marcados quando estão à vista; o clique abre
+    //            ou fecha, como o Ctrl+R, o Ctrl+J e o atalho de Localizar do VBE)
     //   Configurações...
     sealed class SageMenu : IDisposable
     {
@@ -55,6 +55,7 @@ namespace SageEditor
             object view = viewMenu; // object, para as chamadas abaixo não virarem dinâmicas (com lambdas)
             AddView(view, Strings.MenuExplorer, "Ctrl+R", UnifiedExplorer.Toggle, UnifiedExplorer.IsOpen);
             AddView(view, Strings.MenuPanel, "Ctrl+J", TerminalWindow.Toggle, () => TerminalWindow.IsOpen);
+            AddView(view, Strings.MenuFind, FindBar.FindShortcutText, FindBar.ToggleFromMenu, () => FindBar.IsOpen);
 
             dynamic settings = popup.Controls.Add(msoControlButton, Type.Missing, Type.Missing, Type.Missing, true);
             settings.Caption = Strings.MenuSettings;

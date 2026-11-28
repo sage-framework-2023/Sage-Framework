@@ -6,6 +6,7 @@
 //   - Temas de cores para todo o VBE (ThemeEngine)
 //   - Abas das janelas abertas no topo da área de código (EditorTabs)
 //   - Vários cursores na janela de código (MultiCursor)
+//   - Barra de pesquisa na janela de código, no lugar da caixa Localizar (FindBar)
 //   - Cores do código (RGB(...), &H...&) sublinhadas na própria cor, com o seletor de cor (ColorDecorators)
 //   - Comando Clear na Verificação imediata (ImmediateCommands)
 //   - Ícones do vscode-icons na janela Projeto e nas abas (ProjectIcons)
@@ -109,6 +110,9 @@ namespace SageEditor
             ErrorToTerminal.Vbe = vbe;
             Problems.Vbe = vbe;
             ErrorToTerminal.Start(main);
+            FindBar.Vbe = vbe;
+            try { FindBar.Start(main); }
+            catch (Exception ex) { Log.Error(ex); }
 
             menu = new SageMenu((object)vbe, new Action(OpenSettings));
             try { Syntax.Scan(vbe); }
@@ -130,6 +134,8 @@ namespace SageEditor
                 catch (Exception ex) { Log.Error(ex); }
                 try { ErrorToTerminal.Poll(); }
                 catch (Exception ex) { Log.Error(ex); }
+                try { FindBar.Poll(); }
+                catch (Exception ex) { Log.Error(ex); }
                 try { if (menu != null) menu.Poll(); }
                 catch (Exception) { } // idem
             };
@@ -146,6 +152,8 @@ namespace SageEditor
                 if (lineTimer != null) { lineTimer.Dispose(); lineTimer = null; }
                 LineNumbers.Vbe = null;
                 MultiCursor.Shutdown();
+                FindBar.Shutdown();
+                FindBar.Vbe = null;
                 ColorDecorators.Shutdown();
                 ProjectIcons.Shutdown();
                 UnifiedExplorer.Shutdown();
@@ -256,6 +264,7 @@ namespace SageEditor
             EditorTabs.Refresh(); // o tema padrão não passa pelo ThemeEngine
             TerminalWindow.ApplyTheme();
             UnifiedExplorer.ApplyTheme();
+            FindBar.ApplyTheme();
         }
 
         // Chamado pela thread da tela de Configurações

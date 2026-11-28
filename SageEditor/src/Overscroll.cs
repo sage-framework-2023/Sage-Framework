@@ -424,6 +424,62 @@ namespace SageEditor
             return false;
         }
 
+        // Quanto a roda rola: 50 px por entalhe (delta 120) numa linha de 19 px, a medida do
+        // editor de referência com a fonte padrão (14 px), cerca de 2,6 linhas por entalhe, e não as
+        // 3 linhas do Windows. A fração fica guardada para o próximo passo, por janela; assim os
+        // passos pequenos de mouses de rolagem suave e touchpads (delta < 120) também somam.
+        // O touchpad (dois dedos) manda deltas que não são múltiplos de 120 e, para o mesmo
+        // movimento, bem maiores que a medida de referência: 30 px por 120 (um gesto de ponta a
+        // ponta, delta ~2400, rola ~33 linhas)
+        const int WheelPixels = 50, TouchpadPixels = 30, WheelLineHeight = 19;
+        const int UnitsPerLine = 120 * WheelLineHeight;
+        static readonly Dictionary<IntPtr, int> pendingWheel = new Dictionary<IntPtr, int>();
+
+        static int WheelLines(IntPtr hwnd, int delta)
+        {
+            int units;
+            if (!pendingWheel.TryGetValue(hwnd, out units) && pendingWheel.Count > 50)
+                foreach (IntPtr h in new List<IntPtr>(pendingWheel.Keys)) if (!Native.IsWindow(h)) pendingWheel.Remove(h);
+            if (units != 0 && (units > 0) != (delta > 0)) units = 0; // mudou de sentido
+            units += delta * (delta % 120 == 0 ? WheelPixels : TouchpadPixels);
+            int lines = units / UnitsPerLine;
+            pendingWheel[hwnd] = units - lines * UnitsPerLine;
+            return Math.Abs(lines);
+        }
+
+        // Rola "lines" linhas pela barra vertical (uma seta por linha). A roda não serve: o VBE
+        // acumula o delta e só rola de entalhe em entalhe (as 3 linhas do Windows de uma vez).
+        // As setas ficam dentro do curso da barra: uma seta além do fim (ou do topo) derruba o
+        // VBE (violação de acesso no VBE7.DLL), e a roda dele nunca passa do limite.
+        const int WM_VSCROLL = 0x0115, SB_LINEUP = 0, SB_LINEDOWN = 1, SB_ENDSCROLL = 8, SB_CTL = 2;
+        const int SIF_RANGE = 0x1, SIF_PAGE = 0x2, SIF_POS = 0x4;
+
+        [StructLayout(LayoutKind.Sequential)] struct SCROLLINFO { public int cbSize, fMask, nMin, nMax, nPage, nPos, nTrackPos; }
+        [DllImport("user32.dll")] static extern bool GetScrollInfo(IntPtr hwnd, int bar, ref SCROLLINFO info);
+
+        static IntPtr ScrollLines(IntPtr hwnd, int lines, bool down)
+        {
+            IntPtr bar = IntPtr.Zero;
+            SCROLLINFO si = new SCROLLINFO();
+            foreach (IntPtr child in Children(hwnd))
+            {
+                if (Native.ClassName(child) != "ScrollBar" || !IsVertical(child) || !Native.IsWindowVisible(child)) continue;
+                SCROLLINFO s = new SCROLLINFO { cbSize = Marshal.SizeOf(typeof(SCROLLINFO)), fMask = SIF_RANGE | SIF_PAGE | SIF_POS };
+                if (!GetScrollInfo(child, SB_CTL, ref s)) continue;
+                bar = child; si = s;
+                if (s.nPage > 0) break; // a barra do código (dividida a janela, a primeira)
+            }
+            if (bar == IntPtr.Zero) return IntPtr.Zero;
+            int room = down ? si.nMax - Math.Max(si.nPage - 1, 0) - si.nPos : si.nPos - si.nMin;
+            lines = Math.Min(lines, Math.Max(0, room));
+            if (lines == 0) return IntPtr.Zero;
+            for (int i = 0; i < lines; i++)
+                Native.DefSubclassProc(hwnd, WM_VSCROLL, (IntPtr)(down ? SB_LINEDOWN : SB_LINEUP), bar);
+            Native.DefSubclassProc(hwnd, WM_VSCROLL, (IntPtr)SB_ENDSCROLL, bar);
+            return IntPtr.Zero;
+        }
+
+
         static bool Wheel(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, out IntPtr result)
         {
             result = IntPtr.Zero;
@@ -432,19 +488,21 @@ namespace SageEditor
             int delta = (short)(((long)wParam >> 16) & 0xFFFF);
             int perNotch = SystemInformation.MouseWheelScrollLines;
             if (delta == 0 || perNotch <= 0) return false; // "uma tela por vez": fica com o VBE
-            int lines = Math.Max(1, Math.Abs(delta) * perNotch / 120);
-            dynamic pane = LineNumbers.PaneOf(hwnd);
-            if (pane == null) return false;
+            int lines = WheelLines(hwnd, delta);
+            if (lines == 0) return true; // menos de uma linha: acumula
             int e = Extra(hwnd);
+            if (delta > 0 && e == 0) { result = ScrollLines(hwnd, lines, false); return true; } // rolagem comum: sem o CodePane
+            dynamic pane = LineNumbers.PaneOf(hwnd);
+            if (pane == null) { result = ScrollLines(hwnd, lines, delta < 0); return true; }
             try
             {
                 if (delta > 0)
                 {
                     // Para cima: primeiro o espaço diminui (o código desce junto)
-                    if (e == 0) return false;
+                    int up = lines;
                     arranging = hwnd;
                     int before = pane.TopLine;
-                    int remove = Math.Min(e, lines * height);
+                    int remove = Math.Min(e, up * height);
                     SetExtra(hwnd, e - remove);
                     pane.TopLine = Math.Max(1, before - remove / height);
                     Refresh(hwnd);
@@ -454,14 +512,18 @@ namespace SageEditor
 
                 // Para baixo: o VBE rola o que puder; o que faltar vira espaço vazio
                 int top = pane.TopLine;
-                int total = pane.CodeModule.CountOfLines;
                 if (e > 0) arranging = hwnd;
-                result = Native.DefSubclassProc(hwnd, msg, wParam, lParam);
+                result = ScrollLines(hwnd, lines, true);
+                int after = pane.TopLine;
+                int missing = lines - (after - top);
+                // O VBE rolou tudo: no meio do código (o caso comum), nada mais a fazer
+                if (missing <= 0 && e == 0) return true;
+                int total = pane.CodeModule.CountOfLines;
                 // Nunca além da última linha (o VBE iria até a linha vazia depois dela)
-                if (e > 0 && (int)pane.TopLine > total) { pane.TopLine = total; lastTop[hwnd] = total; return true; }
-                int rolled = (int)pane.TopLine - top;
-                int missing = lines - rolled;
+                if (e > 0 && after > total) { pane.TopLine = total; lastTop[hwnd] = total; return true; }
                 if (missing <= 0) return true;
+                // Faltou rolar: só vira espaço com a última linha à vista (no fim do código)
+                if (after + (int)pane.CountOfVisibleLines - 1 < total) return true;
                 Native.RECT client;
                 Native.GetClientRect(hwnd, out client);
                 // Até a última linha ficar no topo (e não além: o VBE esconderia as barras)
