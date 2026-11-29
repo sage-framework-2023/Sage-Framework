@@ -881,6 +881,7 @@ Remove-Variable start, SageStartFolders
             object[] values = (args ?? new object[0]).Select(Unwrap).ToArray();
             return console.OnUiThread(delegate
             {
+                ErrorToTerminal.NoteRun(); // um erro de compilação daqui vai para o Terminal
                 object app = Application();
                 object[] all = new object[values.Length + 1];
                 all[0] = name;

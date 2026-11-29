@@ -16,6 +16,7 @@ namespace SageEditor
 
         // Menu Sage
         public static string MenuSettings, MenuView, MenuExplorer, MenuPanel, MenuFind;
+        public static string MenuTools, MenuShortcuts, ShortcutsNotFound, ShortcutsStartFailed;
 
         // Barra de pesquisa
         public static string FindBar, FindBarDescription, FindBarKeywords, FindCount, FindNoResults, FindReplaced, FindCue, ReplaceCue;
@@ -35,7 +36,7 @@ namespace SageEditor
         public static string Problems, ProblemsCheck, ProblemsNone, ProblemsNotChecked, ProblemsChecking, ProblemsLocation;
         public static string LintWithout, LintBlockIf, LintBlockIfAfter, LintExpected, LintAmbiguous, LintDuplicate, LintAfterProcedures,
             LintOutsideProcedure, LintInsideProcedure, LintNextVariable, LintExitOutside, LintExitNotAllowed, LintLabel,
-            LintEndOfStatement, LintIdentifier, LintThenOrGoTo, LintExpression;
+            LintEndOfStatement, LintIdentifier, LintThenOrGoTo, LintExpression, LintSyntax;
         public static string SageReference, SageReferenceDescription, SageReferenceNone, SageReferenceKeywords;
         public static string SageReferenceNotInstalled, SageReferenceNoProject, SageReferenceLocked, SageReferenceRunning;
         public static string ToolboxControls, ToolboxControlsDescription, ToolboxControlsKeywords;
@@ -100,6 +101,10 @@ namespace SageEditor
             MenuExplorer = "E&xplorador";
             MenuPanel = "&Painel";
             MenuFind = "&Localizar";
+            MenuTools = "&Ferramentas";
+            MenuShortcuts = "&Atalhos de teclado";
+            ShortcutsNotFound = "O SageShortcuts não foi encontrado:\n{0}\n\nReinstale o Sage Framework.";
+            ShortcutsStartFailed = "Não foi possível iniciar os atalhos de teclado:\n{0}";
 
             SettingsTitle = "Configurações - Sage";
             SearchCue = "Pesquisar configurações";
@@ -158,6 +163,7 @@ namespace SageEditor
             LintIdentifier = "identificador";
             LintThenOrGoTo = "Then ou GoTo";
             LintExpression = "expressão";
+            LintSyntax = "Erro de sintaxe";
             FolderModules = "Módulos";
             FolderClasses = "Classes";
             FolderForms = "Formulários";
@@ -269,6 +275,10 @@ namespace SageEditor
             MenuExplorer = "E&xplorer";
             MenuPanel = "&Panel";
             MenuFind = "&Find";
+            MenuTools = "&Tools";
+            MenuShortcuts = "&Keyboard shortcuts";
+            ShortcutsNotFound = "SageShortcuts was not found:\n{0}\n\nReinstall Sage Framework.";
+            ShortcutsStartFailed = "Could not start the keyboard shortcuts:\n{0}";
 
             SettingsTitle = "Settings - Sage";
             SearchCue = "Search settings";
@@ -327,6 +337,7 @@ namespace SageEditor
             LintIdentifier = "identifier";
             LintThenOrGoTo = "Then or GoTo";
             LintExpression = "expression";
+            LintSyntax = "Syntax error";
             FolderModules = "Modules";
             FolderClasses = "Classes";
             FolderForms = "Forms";

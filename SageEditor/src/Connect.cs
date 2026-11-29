@@ -153,6 +153,7 @@ namespace SageEditor
                 LineNumbers.Vbe = null;
                 MultiCursor.Shutdown();
                 FindBar.Shutdown();
+                ErrorToTerminal.Shutdown();
                 FindBar.Vbe = null;
                 ColorDecorators.Shutdown();
                 ProjectIcons.Shutdown();

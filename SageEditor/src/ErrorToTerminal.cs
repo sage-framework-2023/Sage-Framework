@@ -15,8 +15,9 @@ namespace SageEditor
     // Como no Python: primeiro onde (o arquivo, a pasta do componente na janela Projeto, o
     // componente e o procedimento), depois o código da linha e, por último, a mensagem.
     //
-    // Também o "Erro de compilação" (variável não definida, Sub que não existe...), com o trecho do
-    // erro no lugar da linha.
+    // Também o "Erro de compilação" (variável não definida, Sub que não existe...) ao executar ou
+    // compilar, com o trecho do erro no lugar da linha. A caixa da verificação de sintaxe durante a
+    // edição (ao sair de uma linha com erro) fica com o VBE: nada foi executado (RunRequested).
     //
     // A caixa é reconhecida quando vai aparecer (o hook CBT do ThemeEngine chama Activating):
     // uma caixa do VBE com os botões Fim e Depurar, pelos identificadores (o texto muda com o
@@ -57,7 +58,27 @@ namespace SageEditor
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
 
-        public static void Start(IntPtr vbe) { vbeWindow = vbe; }
+        public static void Start(IntPtr vbe)
+        {
+            vbeWindow = vbe;
+            keyboardHook = Native.SetWindowsHookEx(WH_KEYBOARD, keyboardProc, IntPtr.Zero, Native.GetCurrentThreadId());
+            foreach (int id in RunCommands)
+            {
+                try
+                {
+                    dynamic control = Vbe.CommandBars.FindControl(Type.Missing, id);
+                    if (control != null) runClicks.Add(new ButtonClick((object)control, NoteRun));
+                }
+                catch (Exception ex) { Log.Error(ex); }
+            }
+        }
+
+        public static void Shutdown()
+        {
+            if (keyboardHook != IntPtr.Zero) { Native.UnhookWindowsHookEx(keyboardHook); keyboardHook = IntPtr.Zero; }
+            foreach (ButtonClick c in runClicks) c.Dispose();
+            runClicks.Clear();
+        }
 
         // Pelo hook CBT (HCBT_ACTIVATE), quando uma caixa (#32770) da thread vai aparecer
         public static void Activating(IntPtr dialog)
@@ -92,6 +113,7 @@ namespace SageEditor
             StringBuilder title = new StringBuilder(256);
             GetWindowText(dialog, title, title.Capacity);
             if (title.ToString() != CompileTitle) return IntPtr.Zero;
+            if (!RunRequested()) return IntPtr.Zero; // a verificação de sintaxe ao editar: fica a caixa do VBE
             IntPtr ok = GetDlgItem(dialog, IdOk), help = GetDlgItem(dialog, IdHelp);
             if (ok == IntPtr.Zero) ok = GetDlgItem(dialog, IdOkLater);
             if (!IsButton(ok) || !IsButton(help)) return IntPtr.Zero;
@@ -100,6 +122,57 @@ namespace SageEditor
         }
 
         static bool IsButton(IntPtr hwnd) { return hwnd != IntPtr.Zero && Native.ClassName(hwnd) == "Button"; }
+
+        // A caixa "Erro de compilação" aparece também durante a edição, ao sair de uma linha com erro
+        // (Ferramentas > Opções > Verificação automática de sintaxe). Nada foi executado: essa fica
+        // com o VBE (a aba Problemas mostra o erro ao salvar). Só vai para o Terminal a caixa que
+        // aparece logo depois de um pedido para executar ou compilar: F5 e F8 (com ou sem Shift e
+        // Ctrl), os comandos dos menus Executar e Depurar, Enter na Verificação imediata e o comando
+        // VBA do Terminal (NoteRun). A caixa da edição aparece quando a tecla ou o clique que tirou o
+        // cursor da linha já foi solto: não dá para reconhecê-la por eles.
+        const int RunWindow = 10000; // ms: compilar um projeto grande demora
+        // Executar Sub/UserForm (F5), Compilar, Depuração total (F8), parcial (Shift+F8), circular
+        // (Ctrl+Shift+F8) e Executar até o cursor (Ctrl+F8)
+        static readonly int[] RunCommands = { 186, 578, 188, 194, 2559, 1811 };
+        static readonly List<ButtonClick> runClicks = new List<ButtonClick>();
+        static int runTick;
+        static bool runNoted;
+
+        public static void NoteRun()
+        {
+            runTick = Environment.TickCount;
+            runNoted = true;
+        }
+
+        static bool RunRequested()
+        {
+            return runNoted && unchecked(Environment.TickCount - runTick) < RunWindow;
+        }
+
+        const int WH_KEYBOARD = 2, HC_ACTION = 0, VK_RETURN = 0x0D, VK_F5 = 0x74, VK_F8 = 0x77;
+        static readonly Native.HookProc keyboardProc = KeyboardProc;
+        static IntPtr keyboardHook;
+        [DllImport("user32.dll")] static extern IntPtr GetFocus();
+
+        static IntPtr KeyboardProc(int code, IntPtr wParam, IntPtr lParam)
+        {
+            try
+            {
+                if (code == HC_ACTION && ((long)lParam & 0x80000000L) == 0)
+                {
+                    int vk = (int)wParam;
+                    if (vk == VK_F5 || vk == VK_F8) NoteRun();
+                    else if (vk == VK_RETURN)
+                    {
+                        // Enter na Verificação imediata executa a linha (a janela de código é outra VbaWindow)
+                        IntPtr focus = GetFocus();
+                        if (focus != IntPtr.Zero && Native.ClassName(focus) == "VbaWindow" && !LineNumbers.IsCodePane(focus)) NoteRun();
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Error(ex); }
+            return Native.CallNextHookEx(keyboardHook, code, wParam, lParam);
+        }
 
         // O texto da caixa: as linhas de texto (Static) que não são de botões, numa linha só
         static string Message(IntPtr dialog)

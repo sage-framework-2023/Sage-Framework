@@ -167,6 +167,11 @@ namespace SageEditor
         }
 
         const int WM_SYSCOLORCHANGE = 0x0015;
+        const int COLOR_INFOTEXT = 23, COLOR_INFOBK = 24, WM_SHOWWINDOW = 0x0018, WM_WINDOWPOSCHANGING = 0x0046,
+            SWP_SHOWWINDOW = 0x0040;
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+        const int WM_TIPREPAINT = 0x8000 + 0x5A7; // WM_APP + n: repintar a dica depois que o VBE a mostrou
+        const int WM_TIPRECOLOR = 0x8000 + 0x5A8; // e recolorir o texto depois que o VBE o desenhou
 
         public static void Shutdown()
         {
@@ -239,7 +244,8 @@ namespace SageEditor
                     IntPtr parent = Marshal.ReadIntPtr(cs, 3 * IntPtr.Size);
                     if (IsDialog(wParam, parent))
                         Neutralize(wParam);
-                    else if (BelongsToVbe(parent))
+                    // A dica dos parâmetros nasce sem dono ligado ao VBE: vai pelo nome da classe
+                    else if (BelongsToVbe(parent) || Native.ClassName(wParam) == "PopupTipWndClass")
                     {
                         Subclass(wParam);
                         pendingStyle.Add(wParam);
@@ -295,6 +301,36 @@ namespace SageEditor
             try
             {
                 Theme t = current;
+                if (msg == Native.WM_PAINT || msg == WM_SHOWWINDOW || msg == WM_WINDOWPOSCHANGING || msg == WM_TIPREPAINT || msg == WM_TIPRECOLOR)
+                {
+                    string tipClass;
+                    if (subclassed.TryGetValue(hwnd, out tipClass) && tipClass == "PopupTipWndClass")
+                    {
+                        // Dica dos parâmetros e Informações rápidas. O VBE a desenha direto ao
+                        // mostrar, sem WM_PAINT (e, pelo COM, fora das mensagens das janelas: sem as
+                        // cores do tema); depois disso, ela é repintada pelo WM_PAINT. O texto vem
+                        // depois da pintura, já desenhado pelo VBE com a cor de quando ele o
+                        // guardou: passa para a cor do tema atual em seguida (WM_TIPRECOLOR).
+                        if (msg == WM_TIPREPAINT)
+                        {
+                            Native.RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, Native.RDW_INVALIDATE | Native.RDW_ERASE | Native.RDW_FRAME | Native.RDW_UPDATENOW);
+                            return IntPtr.Zero;
+                        }
+                        if (msg == WM_TIPRECOLOR)
+                        {
+                            if (t != null) Painters.RecolorTip(hwnd, t.InfoBack, t.InfoText);
+                            else Painters.RecolorTip(hwnd, (int)origColor(COLOR_INFOBK), (int)origColor(COLOR_INFOTEXT));
+                            return IntPtr.Zero;
+                        }
+                        IntPtr done = Native.DefSubclassProc(hwnd, msg, wParam, lParam);
+                        if (msg == Native.WM_PAINT)
+                            PostMessage(hwnd, WM_TIPRECOLOR, IntPtr.Zero, IntPtr.Zero);
+                        else if (msg == WM_SHOWWINDOW ? wParam != IntPtr.Zero
+                            : (Marshal.ReadInt32(lParam, 2 * IntPtr.Size + 16) & SWP_SHOWWINDOW) != 0)
+                            PostMessage(hwnd, WM_TIPREPAINT, IntPtr.Zero, IntPtr.Zero);
+                        return done;
+                    }
+                }
                 if (t == null)
                 {
                     // Sem tema: só os números de linha, com as cores do Windows
@@ -500,6 +536,11 @@ namespace SageEditor
                 case "DockingView":
                     color = t.Face;
                     return true;
+                case "PopupTipWndClass":
+                    // Dica dos parâmetros: sem isto, o user32 pinta uma faixa à esquerda com o
+                    // amarelo do Windows (o pincel da classe)
+                    color = t.InfoBack;
+                    return true;
                 case "Edit":
                     // caixa de edição da janela Propriedades (o VBE a apaga de branco)
                     color = t.Window;
@@ -552,7 +593,7 @@ namespace SageEditor
                 Native.SendMessage(hwnd, Native.WM_THEMECHANGED, IntPtr.Zero, IntPtr.Zero);
             }
             foreach (IntPtr hwnd in new List<IntPtr>(subclassed.Keys))
-                if (Native.GetParent(hwnd) == IntPtr.Zero || hwnd == vbeWindow)
+                if (Native.GetParent(hwnd) == IntPtr.Zero || hwnd == vbeWindow || subclassed[hwnd] == "PopupTipWndClass")
                     Native.RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero,
                         Native.RDW_INVALIDATE | Native.RDW_ERASE | Native.RDW_FRAME | Native.RDW_ALLCHILDREN | Native.RDW_UPDATENOW);
         }

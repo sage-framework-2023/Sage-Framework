@@ -64,6 +64,8 @@ namespace SageEditor
         public int Caption { get { return SysColors[COLOR_ACTIVECAPTION]; } }
         public int CaptionText { get { return SysColors[COLOR_CAPTIONTEXT]; } }
         public int FrameBorder { get { return SysColors[COLOR_WINDOWFRAME]; } }
+        public int InfoBack { get { return SysColors[COLOR_INFOBK]; } }
+        public int InfoText { get { return SysColors[COLOR_INFOTEXT]; } }
 
         // ------------------------------------------------------------------
 

@@ -122,6 +122,13 @@ namespace SageEditor
 
             void Expected(Statement st, Token at, string what) { Expected(st, at.Start, at.Length, what); }
 
+            // Uma mensagem pronta (Erro de sintaxe), no lugar do trecho
+            void Report(Statement st, Token at, string message)
+            {
+                Statement where = st.At != null ? st.At(st.Offset + at.Start) : new Statement { Line = st.Line, Column = st.Column + at.Start };
+                AddAt(where, at.Length, message);
+            }
+
             // No fim do comando (falta alguma coisa): aponta o comando inteiro
             void ExpectedAtEnd(Statement st, string what) { Expected(st, 0, st.Text.Length, what); }
 
@@ -296,6 +303,13 @@ namespace SageEditor
             {
                 if (t.Count == 0) return;
                 Token first = t[0];
+                // Nenhum comando começa por um texto, uma data, um operador, uma vírgula ou um ")":
+                // uma aspa solta numa linha ("), = 5, , x...
+                if (first.Kind == Tk.Text || first.Kind == Tk.Date || first.Kind == Tk.Op || first.Kind == Tk.Comma || first.Kind == Tk.Close)
+                {
+                    Report(st, first, Strings.LintSyntax);
+                    return;
+                }
                 if (first.Is("If") || first.Is("ElseIf"))
                 {
                     int then = t.FindIndex(x => x.Is("Then"));
@@ -335,7 +349,56 @@ namespace SageEditor
                     }
                     return;
                 }
-                Assignment(st, t);
+                if (!Assignment(st, t)) CallStatement(st, t);
+            }
+
+            // Comandos com gramática própria: a chamada sem parênteses não se aplica a eles
+            // (On Error GoTo 0, Open ... For Input As #1, Print #1, a; b, Exit Sub, Rem ...)
+            static readonly HashSet<string> StatementWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Dim", "ReDim", "Static", "Const", "Erase", "Exit", "End", "GoTo", "GoSub", "On", "Resume", "Return",
+                "Option", "Open", "Close", "Print", "Line", "Input", "Get", "Put", "Write", "Seek", "Lock", "Unlock",
+                "Width", "Name", "Kill", "MkDir", "RmDir", "ChDir", "ChDrive", "FileCopy", "SetAttr", "Reset",
+                "Randomize", "RaiseEvent", "With", "Case", "Else", "Next", "Loop", "Wend", "Stop", "Mid", "Mid$",
+                "MidB", "MidB$", "LSet", "RSet", "Let", "Set", "Public", "Private", "Friend", "Global", "Sub",
+                "Function", "Property", "Event", "Declare", "Type", "Enum", "Implements", "Error", "Rem", "Load",
+                "Unload", "Date", "Time", "Then", "Do", "While", "Until", "For", "If", "ElseIf", "Select",
+            };
+
+            // A chamada sem atribuição: [Call] nome[.membro][(argumentos)]... [argumento, ...]
+            // (MsgBox "a" & b"", obj.Metodo 1 2, Call Teste(a b)). Cada argumento é uma expressão;
+            // o Print (Debug.Print a; b, Me.Print a b) aceita valores separados por espaço e fica de fora.
+            void CallStatement(Statement st, List<Token> t)
+            {
+                if (t[0].Is("Call"))
+                {
+                    if (t.Count > 1) Expression(st, t, 1, t.Count, false);
+                    return;
+                }
+                int i = t[0].Kind == Tk.Dot ? 1 : 0; // .Metodo a, b dentro de um With
+                if (i >= t.Count || t[i].Kind != Tk.Name || OperatorWords.Contains(t[i].Value)) return;
+                if (i == 0 && StatementWords.Contains(t[0].Value)) return;
+                Token last = t[i];
+                i++;
+                while (i < t.Count)
+                {
+                    if (t[i].Kind == Tk.Open)
+                    {
+                        int close = Matching(t, i);
+                        if (close < 0) return;
+                        if (close > i + 1 && !Expression(st, t, i + 1, close, false)) return;
+                        i = close + 1;
+                    }
+                    else if ((t[i].Kind == Tk.Dot || t[i].Kind == Tk.Bang) && i + 1 < t.Count && t[i + 1].Kind == Tk.Name)
+                    {
+                        last = t[i + 1];
+                        i += 2;
+                    }
+                    else break;
+                }
+                if (last.Is("Print") || i >= t.Count) return;
+                foreach (int[] item in Items(t, i, t.Count))
+                    if (item[1] > item[0] && !Expression(st, t, item[0], item[1], false)) return;
             }
 
             // For var = início To fim [Step passo] / For Each var In coleção
@@ -380,22 +443,24 @@ namespace SageEditor
             }
 
             // [Set|Let] alvo = expressão: o alvo é nome[(...)][.membro[(...)]]...
-            void Assignment(Statement st, List<Token> t)
+            // Devolve falso quando não é atribuição (chamada, Print...)
+            bool Assignment(Statement st, List<Token> t)
             {
                 int i = 0;
                 if ((t[0].Is("Set") || t[0].Is("Let")) && t.Count > 1 && (t[1].Kind == Tk.Name || t[1].Kind == Tk.Dot)) i = 1;
                 if (i < t.Count && t[i].Kind == Tk.Dot) i++;
-                if (i >= t.Count || t[i].Kind != Tk.Name) return;
+                if (i >= t.Count || t[i].Kind != Tk.Name) return false;
                 i++;
                 while (i < t.Count)
                 {
-                    if (t[i].Kind == Tk.Open) { int close = Matching(t, i); if (close < 0) return; i = close + 1; }
+                    if (t[i].Kind == Tk.Open) { int close = Matching(t, i); if (close < 0) return true; i = close + 1; }
                     else if ((t[i].Kind == Tk.Dot || t[i].Kind == Tk.Bang) && i + 1 < t.Count && t[i + 1].Kind == Tk.Name) i += 2;
                     else break;
                 }
-                if (i >= t.Count || !t[i].IsOp("=")) return; // não é atribuição (chamada, Print...)
-                if (i + 1 >= t.Count) { Expected(st, t[i], Strings.LintExpression); return; }
+                if (i >= t.Count || !t[i].IsOp("=")) return false;
+                if (i + 1 >= t.Count) { Expected(st, t[i], Strings.LintExpression); return true; }
                 Expression(st, t, i + 1, t.Count, false);
+                return true;
             }
 
             // Dois valores seguidos sem operador entre eles (x = a b, If a b Then). Nas listas entre

@@ -246,6 +246,123 @@ namespace SageEditor
             finally { Native.ReleaseDC(hwnd, dc); }
         }
 
+        // Dica dos parâmetros e Informações rápidas (PopupTipWndClass): o VBE guarda o texto já
+        // desenhado e só o refaz quando o conteúdo muda, sem passar pelas cores desviadas. Depois
+        // de trocar de tema, a mesma dica voltava com o texto do tema anterior sobre o fundo do
+        // novo. Aqui o texto (a cor mais frequente fora do fundo) passa para a cor do tema, com a
+        // suavização (ClearType) refeita canal a canal entre o fundo e a cor nova.
+        public static void RecolorTip(IntPtr hwnd, int backRef, int textRef)
+        {
+            // A janela inteira: a borda de 1 px fica de fora pelos limites dos laços abaixo
+            Native.RECT r;
+            Native.GetWindowRect(hwnd, out r);
+            int w = r.Right - r.Left, h = r.Bottom - r.Top;
+            if (w <= 2 || h <= 2 || w * h > 400000) return;
+
+            int back = Rgb(backRef), text = Rgb(textRef);
+            IntPtr dc = Native.GetWindowDC(hwnd);
+            try
+            {
+                using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        IntPtr mem = g.GetHdc();
+                        Native.BitBlt(mem, 0, 0, w, h, dc, 0, 0, Native.SRCCOPY);
+                        g.ReleaseHdc(mem);
+                    }
+                    BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppRgb);
+                    int[] px = new int[w * h];
+                    Marshal.Copy(data.Scan0, px, 0, px.Length);
+
+                    // A cor do texto que está lá: a mais frequente dentro da borda, fora o fundo
+                    Dictionary<int, int> count = new Dictionary<int, int>();
+                    for (int y = 1; y < h - 1; y++)
+                        for (int x = 1; x < w - 1; x++)
+                        {
+                            int c = px[y * w + x] & 0xFFFFFF;
+                            if (c == back) continue;
+                            int n;
+                            count.TryGetValue(c, out n);
+                            count[c] = n + 1;
+                        }
+                    int old = -1, best = 0;
+                    foreach (KeyValuePair<int, int> kv in count)
+                        if (kv.Value > best) { best = kv.Value; old = kv.Key; }
+                    if (old < 0 || Distance(old, text) < 24 || Distance(old, back) < 24)
+                    {
+                        bmp.UnlockBits(data);
+                        return;
+                    }
+
+                    bool changed = false;
+                    for (int y = 1; y < h - 1; y++)
+                        for (int x = 1; x < w - 1; x++)
+                        {
+                            int i = y * w + x, c = px[i] & 0xFFFFFF;
+                            if (c == back) continue;
+                            int mixed = Remix(c, back, old, text);
+                            if (mixed < 0) continue;
+                            px[i] = unchecked((int)0xFF000000) | mixed;
+                            changed = true;
+                        }
+                    if (!changed) { bmp.UnlockBits(data); return; }
+                    Marshal.Copy(px, 0, data.Scan0, px.Length);
+                    bmp.UnlockBits(data);
+                    using (Graphics g = Graphics.FromHdc(dc))
+                        g.DrawImageUnscaled(bmp, 0, 0);
+                }
+            }
+            finally { Native.ReleaseDC(hwnd, dc); }
+        }
+
+        // Pixel c entre o fundo e a cor antiga (cobertura por canal) -> a mesma cobertura entre o
+        // fundo e a cor nova. -1 quando o pixel não está nessa mistura (outra coisa desenhada).
+        static int Remix(int c, int back, int old, int text)
+        {
+            double[] a = new double[3];
+            double main = -1;
+            int spread = 0;
+            for (int k = 0; k < 3; k++)
+            {
+                int shift = 16 - 8 * k;
+                int b = (back >> shift) & 0xFF, o = (old >> shift) & 0xFF, p = (c >> shift) & 0xFF;
+                if (Math.Abs(o - b) >= 16)
+                {
+                    a[k] = (double)(p - b) / (o - b);
+                    if (a[k] < -0.15 || a[k] > 1.15) return -1;
+                    if (Math.Abs(o - b) > spread) { spread = Math.Abs(o - b); main = a[k]; }
+                }
+                else
+                {
+                    a[k] = double.NaN;
+                    if (Math.Abs(p - b) > 24) return -1;
+                }
+            }
+            if (main < 0 && spread == 0) return -1;
+            int result = 0;
+            for (int k = 0; k < 3; k++)
+            {
+                int shift = 16 - 8 * k;
+                double cover = Math.Max(0, Math.Min(1, double.IsNaN(a[k]) ? main : a[k]));
+                int b = (back >> shift) & 0xFF, n = (text >> shift) & 0xFF;
+                result |= (int)Math.Round(b + cover * (n - b)) << shift;
+            }
+            return result;
+        }
+
+        static int Rgb(int colorRef) // 0x00BBGGRR -> 0xRRGGBB
+        {
+            return ((colorRef & 0xFF) << 16) | (colorRef & 0xFF00) | ((colorRef >> 16) & 0xFF);
+        }
+
+        static int Distance(int a, int b)
+        {
+            int d = 0;
+            for (int shift = 0; shift <= 16; shift += 8) d = Math.Max(d, Math.Abs(((a >> shift) & 0xFF) - ((b >> shift) & 0xFF)));
+            return d;
+        }
+
         // Troca pixels de cores exatas (0xRRGGBB) pela cor de fundo do editor
         public static void ReplaceColors(IntPtr hwnd, Theme t, params int[] rgb)
         {

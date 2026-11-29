@@ -8,6 +8,8 @@ namespace SageEditor
     // Menu "Sage" na barra de menus do VBE, entre "Janela" e "Ajuda":
     //   Exibir > Explorador, Painel e Localizar (marcados quando estão à vista; o clique abre
     //            ou fecha, como o Ctrl+R, o Ctrl+J e o atalho de Localizar do VBE)
+    //   Ferramentas > Atalhos de teclado (marcado com o SageShortcuts rodando; o clique o
+    //            inicia ou encerra: ShortcutsProcess)
     //   Configurações...
     sealed class SageMenu : IDisposable
     {
@@ -56,6 +58,12 @@ namespace SageEditor
             AddView(view, Strings.MenuExplorer, "Ctrl+R", UnifiedExplorer.Toggle, UnifiedExplorer.IsOpen);
             AddView(view, Strings.MenuPanel, "Ctrl+J", TerminalWindow.Toggle, () => TerminalWindow.IsOpen);
             AddView(view, Strings.MenuFind, FindBar.FindShortcutText, FindBar.ToggleFromMenu, () => FindBar.IsOpen);
+
+            dynamic toolsMenu = popup.Controls.Add(msoControlPopup, Type.Missing, Type.Missing, Type.Missing, true);
+            toolsMenu.Caption = Strings.MenuTools;
+            toolsMenu.Tag = "Sage.Tools";
+            object tools = toolsMenu;
+            AddView(tools, Strings.MenuShortcuts, "", ShortcutsProcess.Toggle, ShortcutsProcess.IsRunning);
 
             dynamic settings = popup.Controls.Add(msoControlButton, Type.Missing, Type.Missing, Type.Missing, true);
             settings.Caption = Strings.MenuSettings;
