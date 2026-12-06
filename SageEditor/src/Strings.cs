@@ -41,7 +41,9 @@ namespace SageEditor
         public static string SageReferenceNotInstalled, SageReferenceNoProject, SageReferenceLocked, SageReferenceRunning;
         public static string ToolboxControls, ToolboxControlsDescription, ToolboxControlsKeywords;
         public static string MultiCursor, MultiCursorDescription, MultiCursorKeywords;
+        public static string LineContinuation, LineContinuationDescription, LineContinuationKeywords;
         public static string ColorDecorators, ColorDecoratorsDescription, ColorDecoratorsKeywords;
+        public static string IndentGuides, IndentGuidesDescription, IndentGuidesKeywords;
         public static string Icons, IconsDescription, IconsKeywords;
         public static string Explorer, ExplorerDescription, ExplorerKeywords, ExplorerProperties, ExplorerTitle;
         public static string NewForm, NewModule, NewClass;
@@ -201,18 +203,30 @@ namespace SageEditor
             HideSideBar = "Ocultar Barra Lateral Primária";
             HidePanel = "Ocultar Painel";
             Icons = "Ícones";
-            IconsDescription = "Ícones coloridos (vscode-icons) na janela Projeto e nas abas do código: módulos, classes, " +
-                "formulários, planilhas e as pastas de cada tipo.";
-            IconsKeywords = "ícones icones projeto explorador árvore abas vscode-icons icons explorer tree";
+            IconsDescription = "Ícones na janela Projeto, nas abas do código e nos botões de novo componente: formulário, " +
+                "módulo e classe com os ícones do VBE recoloridos (copiados do Office na instalação), projeto e planilhas " +
+                "do Excel e pastas com o ícone do que têm dentro.";
+            IconsKeywords = "ícones icones projeto explorador árvore abas vscode-icons vbe office icons explorer tree";
             ColorDecorators = "Decoradores de Cor";
             ColorDecoratorsDescription = "Sublinha cada RGB(255, 128, 0) e &H80FF& do código com a própria cor. " +
                 "Clique na cor para escolher outra: o código muda junto, no mesmo formato. Esc desfaz.";
             ColorDecoratorsKeywords = "cor cores rgb hexadecimal seletor decorador color picker decorators";
+            IndentGuides = "Guias de Recuo";
+            IndentGuidesDescription = "Linhas verticais finas em cada nível de recuo do código, também nas linhas em branco " +
+                "dentro de um bloco. A guia do bloco onde está o cursor fica mais forte. O espaço entre as guias é a " +
+                "Largura da tabulação das Opções do VBE.";
+            IndentGuidesKeywords = "guias recuo indentação linhas verticais bloco indent guides indentation";
             MultiCursor = "Vários Cursores";
             MultiCursorDescription = "Edita várias linhas ao mesmo tempo, como no VS Code: Alt+Clique acrescenta um cursor, " +
                 "Ctrl+Alt+Seta para Cima/Baixo acrescenta na linha de cima/de baixo, Shift+Alt+arrastar seleciona em coluna " +
                 "e Esc volta a um cursor. O Ctrl+Z do VBE não desfaz essas edições.";
             MultiCursorKeywords = "cursores cursor múltiplos vários coluna seleção multi cursor column selection";
+            LineContinuation = "Continuação de Linha Automática";
+            LineContinuationDescription = "Ao apertar Enter no meio de uma instrução (no meio do código, depois de uma vírgula, " +
+                "de um operador ou com parênteses abertos), põe o \" _\" no fim da linha, sem o erro de compilação. Dentro de " +
+                "um texto, fecha a aspa, põe \" & _\" e abre outra aspa na linha de baixo. A continuação já vem recuada: um nível a mais que a instrução e mais um por parêntese aberto. Apagar a " +
+                "quebra (Backspace ou Delete) apaga o \" _\" junto e junta os textos partidos.";
+            LineContinuationKeywords = "continuação linha sublinhado underline enter quebra line continuation underscore";
             FindBar = "Barra de Pesquisa";
             FindBarDescription = "As teclas de Localizar e Substituir do VBE abrem uma barra no canto da janela de código, " +
                 "com maiúsculas (Alt+C), palavra inteira (Alt+W), expressão regular (Alt+R), localizar na seleção (Alt+L), " +
@@ -375,18 +389,30 @@ namespace SageEditor
             HideSideBar = "Hide Primary Side Bar";
             HidePanel = "Hide Panel";
             Icons = "Icons";
-            IconsDescription = "Colored icons (vscode-icons) in the Project window and the code tabs: modules, classes, " +
-                "forms, sheets and a folder for each kind.";
-            IconsKeywords = "icons project explorer tree tabs vscode-icons";
+            IconsDescription = "Icons in the Project window, the code tabs and the new component buttons: forms, modules " +
+                "and classes with the VBE icons recolored (copied from Office at install time), Excel project and sheets, " +
+                "and folders with the icon of what they hold.";
+            IconsKeywords = "icons project explorer tree tabs vscode-icons vbe office";
             ColorDecorators = "Color Decorators";
             ColorDecoratorsDescription = "Underlines each RGB(255, 128, 0) and &H80FF& in the code with its own color. " +
                 "Click the color to pick another: the code changes too, in the same format. Esc undoes.";
             ColorDecoratorsKeywords = "color colors rgb hexadecimal picker decorators";
+            IndentGuides = "Indent Guides";
+            IndentGuidesDescription = "Thin vertical lines at each indentation level of the code, also on blank lines " +
+                "inside a block. The guide of the block where the cursor is gets stronger. The guides are spaced by the " +
+                "Tab Width in the VBE Options.";
+            IndentGuidesKeywords = "indent guides indentation vertical lines block";
             MultiCursor = "Multiple Cursors";
             MultiCursorDescription = "Edits several lines at once, like VS Code: Alt+Click adds a cursor, " +
                 "Ctrl+Alt+Up/Down adds one on the line above/below, Shift+Alt+drag selects a column " +
                 "and Esc goes back to one cursor. The VBE's Ctrl+Z does not undo these edits.";
             MultiCursorKeywords = "multi cursor cursors multiple column selection";
+            LineContinuation = "Automatic Line Continuation";
+            LineContinuationDescription = "When you press Enter in the middle of a statement (inside the code, after a comma, " +
+                "an operator or with open parentheses), adds \" _\" at the end of the line, with no compile error. Inside " +
+                "a string, closes the quote, adds \" & _\" and opens another quote on the next line. The continuation comes indented: one level deeper than the statement, plus one per open parenthesis. Deleting " +
+                "the line break (Backspace or Delete) removes the \" _\" too and joins split strings.";
+            LineContinuationKeywords = "line continuation underscore enter break";
             FindBar = "Find Bar";
             FindBarDescription = "The VBE's Find and Replace keys open a bar in the corner of the code window, " +
                 "with match case (Alt+C), whole word (Alt+W), regular expression (Alt+R), find in selection (Alt+L), " +

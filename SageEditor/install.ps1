@@ -58,6 +58,14 @@ New-Item $Target -ItemType Directory -Force | Out-Null
 try { Copy-Item (Join-Path $PSScriptRoot 'bin\SageEditor.dll') $Dll -Force }
 catch { throw "Não foi possível copiar o DLL (o Excel está usando?). Feche o Excel e rode de novo." }
 
+# Ícones da barra de ferramentas do VBE (formulário, módulo e classe da janela Projeto), copiados do Office desta
+# máquina para icons\vbe: são da Microsoft e não vão no repositório nem no pacote da release
+try {
+    Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src\VbeIconExport.cs'))) -ReferencedAssemblies System.Drawing
+    [SageEditor.VbeIconExport]::Export($Target, [Action[string]] { param($m) Write-Host $m }) | Out-Null
+}
+catch { Write-Warning "Ícones do VBE: $($_.Exception.Message)" }
+
 # Classes COM (.NET via mscoree): o add-in e o controle da janela Terminal
 function Register-Class($progId, $clsid, $class) {
     $classKey = "HKCU:\Software\Classes\CLSID\$clsid"

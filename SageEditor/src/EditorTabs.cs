@@ -696,7 +696,7 @@ namespace SageEditor
                 int x = r.Left + padL, right = tab.Close.Left - gap;
                 if (Settings.Icons && right - x > IconSize)
                 {
-                    Bitmap icon = ProjectIcons.Image(ProjectIcons.ForTab(tab.Name, tab.Kind), IconSize);
+                    Bitmap icon = ProjectIcons.ForTab(tab.Name, tab.Kind, IconSize);
                     if (icon != null) g.DrawImage(icon, x, (height - IconSize) / 2, IconSize, IconSize);
                     x += IconSize + gap;
                 }

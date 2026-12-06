@@ -96,10 +96,12 @@ namespace SageEditor
         static bool HookTextOut(IntPtr hdc, int x, int y, IntPtr text, int count)
         {
             NoteCharWidth(hdc);
+            IndentGuides.Pending guides = Guides(hdc, x, y, 0, IntPtr.Zero, text, count, IntPtr.Zero);
             ColorDecorators.Pending colors = Colors(hdc, x, y, text, count, IntPtr.Zero);
             bool done = count > 0 && Draw(hdc, x, y, 0, IntPtr.Zero, text, count, IntPtr.Zero);
             if (!done) done = origTextOut(hdc, x, y, text, count);
             ColorDecorators.End(hdc, colors);
+            IndentGuides.End(hdc, guides);
             return done;
         }
 
@@ -107,11 +109,28 @@ namespace SageEditor
         {
             if (count > 0) NoteCharWidth(hdc);
             bool plain = count > 0 && (options & (ETO_GLYPH_INDEX | ETO_PDY)) == 0;
+            IndentGuides.Pending guides = plain || count == 0 ? Guides(hdc, x, y, options, rect, text, (int)count, dx) : null;
             ColorDecorators.Pending colors = plain ? Colors(hdc, x, y, text, (int)count, dx) : null;
             bool done = plain && Draw(hdc, x, y, options, rect, text, (int)count, dx);
             if (!done) done = origExt(hdc, x, y, options, rect, text, count, dx);
             ColorDecorators.End(hdc, colors);
+            IndentGuides.End(hdc, guides);
             return done;
+        }
+
+        // Guias de recuo do trecho (antes do desenho: com TA_UPDATECP a posição anda com o texto)
+        static IndentGuides.Pending Guides(IntPtr hdc, int x, int y, uint options, IntPtr rect, IntPtr text, int count, IntPtr dx)
+        {
+            try
+            {
+                if (!Settings.IndentGuides || !IsCodePane(Native.WindowFromDC(hdc))) return null;
+                return IndentGuides.Begin(hdc, x, y, options, rect, text, count, dx);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+                return null;
+            }
         }
 
         // Cores (RGB(...), &H...&) no texto normal de uma janela de código: os sublinhados são

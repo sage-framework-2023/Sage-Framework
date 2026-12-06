@@ -29,6 +29,7 @@ namespace SageShortcuts
         public static int Main(string[] args)
         {
             int parentPid = 0;
+            string iconPath = null;
             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "keybindings.txt");
             for (int i = 0; i < args.Length; i++)
             {
@@ -42,6 +43,8 @@ namespace SageShortcuts
                     int.TryParse(args[++i], out parentPid);
                 else if (arg == "--config" && i + 1 < args.Length)
                     configPath = Path.GetFullPath(args[++i]);
+                else if (arg == "--icon" && i + 1 < args.Length)
+                    iconPath = Path.GetFullPath(args[++i]);
             }
 
             bool created;
@@ -51,7 +54,7 @@ namespace SageShortcuts
                 using (EventWaitHandle stopEvent = new EventWaitHandle(false, EventResetMode.ManualReset, StopEventName))
                 {
                     Application.EnableVisualStyles();
-                    Application.Run(new TrayContext(stopEvent, parentPid, configPath));
+                    Application.Run(new TrayContext(stopEvent, parentPid, configPath, iconPath));
                 }
             }
             return 0;
@@ -88,7 +91,7 @@ namespace SageShortcuts
         RegisteredWaitHandle stopWait;
         Process parent;
 
-        public TrayContext(EventWaitHandle stopEvent, int parentPid, string configPath)
+        public TrayContext(EventWaitHandle stopEvent, int parentPid, string configPath, string iconPath)
         {
             invoker = new Control();
             invoker.CreateControl(); // handle criado nesta thread, para BeginInvoke
@@ -105,8 +108,8 @@ namespace SageShortcuts
             menu.Items.Add("Sair", null, delegate { ExitThread(); });
 
             tray = new NotifyIcon();
-            tray.Icon = SystemIcons.Application;
-            tray.Text = "Atalhos do VBE";
+            tray.Icon = TrayIcon(iconPath);
+            tray.Text = Title;
             tray.ContextMenuStrip = menu;
             tray.Visible = true;
 
@@ -156,11 +159,25 @@ namespace SageShortcuts
             }
         }
 
+        const string Title = "Atalhos do Sage";
+
+        // O ícone do Sage (sage.ico, ao lado do script), no tamanho da bandeja; sem ele, o padrão
+        static Icon TrayIcon(string path)
+        {
+            try
+            {
+                if (path != null && File.Exists(path))
+                    return new Icon(path, SystemInformation.SmallIconSize);
+            }
+            catch (Exception) { }
+            return SystemIcons.Application;
+        }
+
         void SetEnabled(bool value)
         {
             engine.Enabled = value;
             enabledItem.Checked = value;
-            tray.Text = value ? "Atalhos do VBE" : "Atalhos do VBE (pausado)";
+            tray.Text = value ? Title : Title + " (pausado)";
         }
 
         void Reload(bool notify)
@@ -655,8 +672,10 @@ namespace SageShortcuts
                 case ActionKind.Uncomment:
                     // Edita pelo CodeModule (não usa os comandos nativos 192/2552): funciona em
                     // modo de interrupção e põe o comentário no recuo, como o VS Code.
-                    // O Desfazer do VBE não registra essas edições.
-                    ToggleComment(app.VBE.ActiveCodePane, binding.Kind == ActionKind.Comment);
+                    // O Desfazer do VBE não registra essas edições. Com vários cursores (SageEditor),
+                    // vale nas linhas de todos eles.
+                    if (!EditorComment(app.VBE, binding.Kind == ActionKind.Comment))
+                        ToggleComment(app.VBE.ActiveCodePane, binding.Kind == ActionKind.Comment);
                     break;
                 case ActionKind.CopyLinesUp:
                 case ActionKind.CopyLinesDown:
@@ -700,6 +719,20 @@ namespace SageShortcuts
                 return editor != null && (bool)editor.ToggleExplorer();
             }
             catch (Exception) { return false; } // versão antiga do SageEditor
+        }
+
+        // Comenta nas linhas dos vários cursores do SageEditor. false: só um cursor, SageEditor
+        // ausente ou antigo; quem chamou comenta a seleção.
+        static bool EditorComment(dynamic vbe, bool comment)
+        {
+            try
+            {
+                dynamic addin = vbe.Addins.Item("Sage.Editor");
+                if (!(bool)addin.Connect) return false;
+                dynamic editor = addin.Object;
+                return editor != null && (bool)editor.ToggleComment(comment);
+            }
+            catch (Exception) { return false; }
         }
 
         static bool Terminal(dynamic vbe, int tab)

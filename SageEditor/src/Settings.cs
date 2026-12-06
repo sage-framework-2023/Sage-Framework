@@ -19,6 +19,8 @@ namespace SageEditor
         public const string EditorTabsKey = "workbench.editor.showTabs";
         public const string AutoReferenceKey = "sage.autoReference";
         public const string MultiCursorKey = "sage.multiCursor";
+        public const string LineContinuationKey = "sage.lineContinuation";
+        public const string IndentGuidesKey = "editor.guides.indentation";
         public const string ColorDecoratorsKey = "editor.colorDecorators";
         public const string IconsKey = "sage.icons";
         public const string ExplorerKey = "sage.explorer";
@@ -63,6 +65,20 @@ namespace SageEditor
             set { Set(MultiCursorKey, value ? "on" : "off"); }
         }
 
+        // "on" (padrão) ou "off": " _" automático ao quebrar uma instrução com Enter (LineContinuation)
+        public static bool LineContinuation
+        {
+            get { return !string.Equals(Get(LineContinuationKey, "on"), "off", StringComparison.OrdinalIgnoreCase); }
+            set { Set(LineContinuationKey, value ? "on" : "off"); }
+        }
+
+        // "on" (padrão) ou "off": linhas verticais em cada nível de recuo (IndentGuides)
+        public static bool IndentGuides
+        {
+            get { return !string.Equals(Get(IndentGuidesKey, "on"), "off", StringComparison.OrdinalIgnoreCase); }
+            set { Set(IndentGuidesKey, value ? "on" : "off"); }
+        }
+
         // "on" (padrão) ou "off": as teclas de Localizar abrem a barra de pesquisa do Sage (FindBar)
         public static bool FindBar
         {
@@ -70,7 +86,7 @@ namespace SageEditor
             set { Set(FindBarKey, value ? "on" : "off"); }
         }
 
-        // Ícones do vscode-icons na janela Projeto e nas abas: "on" (padrão) ou "off"
+        // Ícones na janela Projeto e nas abas (ProjectIcons): "on" (padrão) ou "off"
         public static bool Icons
         {
             get { return !string.Equals(Get(IconsKey, "on"), "off", StringComparison.OrdinalIgnoreCase); }

@@ -84,7 +84,7 @@ namespace SageEditor
         [DllImport("gdi32.dll")] static extern bool PatBlt(IntPtr dc, int x, int y, int w, int h, uint rop);
         [DllImport("gdi32.dll")] static extern int SelectClipRgn(IntPtr dc, IntPtr region);
 
-        static bool Active { get { return window != IntPtr.Zero && carets.Count > 1; } }
+        internal static bool Active { get { return window != IntPtr.Zero && carets.Count > 1; } }
 
         // ------------------------------------------------------------------
         // Ciclo de vida (thread de interface do Excel)
@@ -612,6 +612,43 @@ namespace SageEditor
             }
             Dedupe();
             Refresh(pane);
+        }
+
+        // Comentar ou descomentar (atalhos do SageShortcuts, pelo Connect.ToggleComment) as linhas
+        // de todos os cursores, como no VS Code. Cada linha no próprio recuo, com "' "; descomentar
+        // tira o apóstrofo e o espaço depois dele (no estilo do VBE, apóstrofo na coluna 1 seguido do
+        // recuo, só o apóstrofo), como o SageShortcuts faz com uma seleção. false: sem vários cursores.
+        internal static bool ToggleComment(bool comment)
+        {
+            if (!Active || Vbe == null) return false;
+            dynamic pane = Vbe.ActiveCodePane;
+            if (pane == null) return false;
+            dynamic module = pane.CodeModule;
+            foreach (IGrouping<int, Caret> group in carets.GroupBy(c => c.Line).ToList())
+            {
+                string s = LineText(module, group.Key);
+                if (s.Trim().Length == 0) continue;
+                int at = 0;
+                while (at < s.Length && (s[at] == ' ' || s[at] == '\t')) at++;
+                string changed;
+                if (comment) changed = s.Insert(at, "' ");
+                else
+                {
+                    if (s[at] != '\'') continue;
+                    bool vbeStyle = at == 0 && at + 2 < s.Length && char.IsWhiteSpace(s[at + 2]);
+                    int length = at + 1 < s.Length && s[at + 1] == ' ' && !vbeStyle ? 2 : 1;
+                    changed = s.Remove(at, length);
+                }
+                int delta = changed.Length - s.Length;
+                foreach (Caret c in group)
+                {
+                    if (c.Col - 1 >= at) c.Col = Math.Max(at + 1, c.Col + delta);
+                    if (c.Anchor - 1 >= at) c.Anchor = Math.Max(at + 1, c.Anchor + delta);
+                }
+                Write(module, group.Key, changed, group.ToList());
+            }
+            Refresh(pane);
+            return true;
         }
 
         // Ctrl+V ou Shift+Insert, sem outros modificadores

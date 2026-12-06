@@ -785,6 +785,11 @@ namespace SageSetup
                 }
             File.Copy(Application.ExecutablePath, Paths.Uninstaller, true);
             Log.Write("Arquivos em " + dir);
+            // Ícones da barra de ferramentas do VBE (formulário, módulo e classe da janela Projeto), copiados do Office
+            // desta máquina: são da Microsoft e não vão no pacote. Sem eles, o Sage usa os da
+            // janela Projeto.
+            try { SageEditor.VbeIconExport.Export(Path.Combine(dir, "Editor"), Log.Write); }
+            catch (Exception ex) { Log.Write("Ícones do VBE: " + ex.Message); }
             // Instalação por usuário (install.ps1 do repositório): depois da cópia, porque o LIBID
             // da biblioteca de tipos é lido do .tlb que acabou de ser instalado
             Common.RemoveUserInstall(classes);

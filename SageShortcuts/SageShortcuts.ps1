@@ -60,5 +60,9 @@ if ($root.StartsWith($env:ProgramFiles, [StringComparison]::OrdinalIgnoreCase)) 
     $config = $userConfig
 }
 
-$arguments = @($args) + @('--config', $config)
+# O ícone da bandeja: ao lado do script quando instalado; num clone do git, o do instalador
+$icon = Join-Path $root 'sage.ico'
+if (-not (Test-Path $icon)) { $icon = Join-Path $root '..\SageSetup\sage.ico' }
+
+$arguments = @($args) + @('--config', $config, '--icon', $icon)
 exit [SageShortcuts.Program]::Main([string[]]$arguments)

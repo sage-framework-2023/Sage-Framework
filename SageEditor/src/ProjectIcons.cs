@@ -8,8 +8,15 @@ using System.Text;
 
 namespace SageEditor
 {
-    // Ícones do vscode-icons (MIT, github.com/vscode-icons/vscode-icons) na janela Projeto e nas
-    // abas do código. Os PNGs (16 a 32 px) ficam embutidos no DLL (res\icons).
+    // Ícones na janela Projeto, nas abas do código e nos botões de novo componente (ligados ou
+    // desligados nas Configurações):
+    //   - formulário, módulo e classe: os da barra de ferramentas do VBE, que o instalador copia do
+    //     Office para icons\vbe (VbeIconExport), recoloridos ao carregar (Recolor);
+    //   - projeto, pasta de trabalho, planilhas e pastas: os do vscode-icons (MIT,
+    //     github.com/vscode-icons/vscode-icons), PNGs de 16 a 32 px embutidos no DLL (res\icons).
+    //     As pastas ficam todas beges e levam no canto o ícone do que têm dentro (Folder).
+    //   Sem os arquivos do Office, formulário, módulo e classe também vêm do vscode-icons. Os
+    //   demais PNGs de res\icons (pastas coloridas) continuam no repositório, fora do DLL.
     //
     // A árvore da janela Projeto é um SysTreeView32 com uma lista de imagens; o VBE escolhe o
     // ícone de cada item pela posição na lista (3 projeto, 4 formulário, 7 módulo, 8 classe,
@@ -32,8 +39,8 @@ namespace SageEditor
         static readonly Native.SubclassProc parentProc = ParentProc;
         static readonly UIntPtr SubclassId = (UIntPtr)0x5A73;
         static IntPtr parent;
-        // Nome do componente -> ícone, lido da árvore (para as abas)
-        static readonly Dictionary<string, string> byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Nome do componente -> posição do ícone na lista do VBE, lido da árvore (para as abas)
+        static readonly Dictionary<string, int> byName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         public static void Start(IntPtr vbe) { vbeWindow = vbe; }
 
@@ -48,9 +55,12 @@ namespace SageEditor
             {
                 if (current == IntPtr.Zero) return;
                 original = current;
-                Build();
-                if (ours == IntPtr.Zero) return;
-                SendMessage(tree, TVM_SETIMAGELIST, (IntPtr)TVSIL_NORMAL, ours);
+                IntPtr list = Build();
+                if (list == IntPtr.Zero) return;
+                SendMessage(tree, TVM_SETIMAGELIST, (IntPtr)TVSIL_NORMAL, list);
+                if (ours != IntPtr.Zero && ours != list) ImageList_Destroy(ours);
+                ours = list;
+                EditorTabs.Refresh();
                 // Linhas da altura das do VS Code: 22 px para ícones de 16 px
                 int cx, cy;
                 if (ImageList_GetIconSize(ours, out cx, out cy))
@@ -97,32 +107,37 @@ namespace SageEditor
         // Lista própria: as posições do VBE (trocadas ou copiadas) e as pastas coloridas no fim.
         // Os ícones têm o tamanho dos do VBE (16 px na escala de 100%), o mesmo do VS Code; o que
         // muda é a altura das linhas (RowHeight).
-        static void Build()
+        static IntPtr Build()
         {
             int vbeX, vbeY;
-            if (!ImageList_GetIconSize(original, out vbeX, out vbeY) || vbeX <= 0) return;
+            if (!ImageList_GetIconSize(original, out vbeX, out vbeY) || vbeX <= 0) return IntPtr.Zero;
             int cx = vbeX, cy = vbeY;
             int count = ImageList_GetImageCount(original);
             IntPtr list = ImageList_Create(cx, cy, ILC_COLOR32, count + folderKinds.Length * 2, 4);
             for (int i = 0; i < count; i++)
             {
-                string name;
-                IntPtr icon = replaced.TryGetValue(i, out name) ? IconHandle(name, cx) : Centered(ImageList_GetIcon(original, i, ILD_TRANSPARENT), cx, cy);
+                IntPtr icon;
+                if (!replaced.ContainsKey(i)) icon = Centered(ImageList_GetIcon(original, i, ILD_TRANSPARENT), cx, cy);
+                else
+                {
+                    Bitmap b = ForIndex(i, cx);
+                    icon = b != null ? b.GetHicon() : Centered(ImageList_GetIcon(original, i, ILD_TRANSPARENT), cx, cy);
+                }
                 ImageList_ReplaceIcon(list, -1, icon);
                 DestroyIcon(icon);
             }
             folderBase = count;
-            foreach (string kind in folderKinds)
+            for (int k = 0; k < folderKinds.Length; k++)
             {
-                foreach (string name in new[] { kind, kind + "_opened" })
+                foreach (bool opened in new[] { false, true })
                 {
-                    IntPtr icon = IconHandle(name, cx);
+                    Bitmap b = Folder(k, opened, cx);
+                    IntPtr icon = b != null ? b.GetHicon() : IntPtr.Zero;
                     ImageList_ReplaceIcon(list, -1, icon);
-                    DestroyIcon(icon);
+                    if (icon != IntPtr.Zero) DestroyIcon(icon);
                 }
             }
-            if (ours != IntPtr.Zero && ours != list) ImageList_Destroy(ours);
-            ours = list;
+            return list;
         }
 
         // Cada pasta com o ícone do que tem dentro, aberto ou fechado; e o mapa nome -> ícone
@@ -138,7 +153,7 @@ namespace SageEditor
         static string Signature()
         {
             StringBuilder sb = new StringBuilder();
-            foreach (KeyValuePair<string, string> p in byName) sb.Append(p.Key).Append('=').Append(p.Value).Append(';');
+            foreach (KeyValuePair<string, int> p in byName) sb.Append(p.Key).Append('=').Append(p.Value).Append(';');
             return sb.ToString();
         }
 
@@ -153,8 +168,8 @@ namespace SageEditor
                     (folderBase >= 0 && it.iImage >= folderBase && it.iImage < folderBase + folderKinds.Length * 2);
                 if (folder)
                 {
-                    int kind = child == IntPtr.Zero ? KindOfName(text) : KindOf(Get(child).iImage);
                     bool expanded = (it.state & TVIS_EXPANDED) != 0;
+                    int kind = child == IntPtr.Zero ? KindOfName(text) : KindOf(Get(child).iImage);
                     int want = folderBase + kind * 2 + (expanded ? 1 : 0);
                     if (it.iImage != want || it.iSelectedImage != want)
                     {
@@ -164,14 +179,13 @@ namespace SageEditor
                 }
                 else
                 {
-                    string name;
-                    if (replaced.TryGetValue(it.iImage, out name) && text != null)
+                    if (replaced.ContainsKey(it.iImage) && text != null)
                     {
                         // "Planilha1 (Planilha1)", "VBAProject (Pasta1.xlsm)": o nome vem antes do parêntese
                         string key = text;
                         int p = key.IndexOf(" (", StringComparison.Ordinal);
                         if (p > 0) key = key.Substring(0, p);
-                        byName[key] = name;
+                        byName[key] = it.iImage;
                     }
                 }
                 if (child != IntPtr.Zero) Walk(child);
@@ -350,11 +364,220 @@ namespace SageEditor
         }
 
         // Ícone de uma aba do código: o do componente na árvore; senão, pelo tipo da janela
-        public static string ForTab(string name, string kind)
+        public static Bitmap ForTab(string name, string kind, int size)
         {
-            string icon;
-            if (byName.TryGetValue(name, out icon)) return icon;
-            return string.Equals(kind, "UserForm", StringComparison.OrdinalIgnoreCase) ? "file_type_xaml" : "file_type_vba";
+            int index;
+            if (!byName.TryGetValue(name, out index))
+                index = string.Equals(kind, "UserForm", StringComparison.OrdinalIgnoreCase) ? Form : Module;
+            return ForIndex(index, size);
+        }
+
+        public const int Project = 3, Form = 4, Module = 7, Class = 8;
+
+        // O ícone de um item da janela Projeto (pela posição na lista do VBE): formulário, módulo
+        // e classe do Office recoloridos; o resto (e esses, sem os arquivos do Office) do vscode-icons
+        public static Bitmap ForIndex(int index, int size)
+        {
+            string name;
+            if (!replaced.TryGetValue(index, out name)) name = "file_type_vba";
+            return VbeFile(index, size) ?? Image(name, size);
+        }
+
+        // ------------------------------------------------------------------
+        // Ícones do Office recoloridos
+        // ------------------------------------------------------------------
+
+        static readonly Dictionary<int, string> vbeFiles = new Dictionary<int, string>
+        {
+            { Form, "form" }, { Module, "module" }, { Class, "class" },
+        };
+
+        // O PNG copiado do Office (16 px), recolorido, ou null se o instalador não o achou
+        static Bitmap VbeFile(int index, int size)
+        {
+            string file;
+            if (!vbeFiles.TryGetValue(index, out file)) return null;
+            string key = "vbe:" + file + "_" + size;
+            Bitmap b;
+            if (cache.TryGetValue(key, out b)) return b;
+            string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
+                VbeIconExport.Folder, file + ".png");
+            if (!System.IO.File.Exists(path)) return null;
+            try
+            {
+                using (System.IO.Stream stream = System.IO.File.OpenRead(path))
+                using (Bitmap png = new Bitmap(stream))
+                {
+                    Recolor(png, file);
+                    b = Fit(png, size);
+                }
+            }
+            catch (Exception ex) { Log.Error(ex); return null; }
+            cache[key] = b;
+            return b;
+        }
+
+        // Troca as cores exatas de cada ícone do Office (conferidas no VBEUIRES.DLL do
+        // Office 2016/365). Uma cor que não está na tabela fica como veio.
+        //   - formulário: corpo branco, barra de título azul, contorno e campos em preto;
+        //   - módulo: fundo branco; o bloco pequeno da esquerda verde, o da direita roxo e o grande azul;
+        //   - classe: o laranja vira o verde dos comentários do tema Dark.
+        static readonly Color Blue = Color.FromArgb(0x1E, 0x6F, 0xD9), LightBlue = Color.FromArgb(0x7F, 0xB2, 0xF0),
+            Green = Color.FromArgb(0x6A, 0x99, 0x55), LightGreen = Color.FromArgb(0xB4, 0xCC, 0xAA),
+            Purple = Color.FromArgb(0x72, 0x52, 0xAA), LightPurple = Color.FromArgb(0xAE, 0x7F, 0xE2),
+            Black = Color.FromArgb(0x20, 0x20, 0x20);
+
+        static void Recolor(Bitmap b, string file)
+        {
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++)
+                {
+                    Color c = b.GetPixel(x, y);
+                    if (c.A == 0) continue;
+                    int rgb = c.ToArgb() & 0xFFFFFF;
+                    Color? to = null;
+                    if (file == "form")
+                    {
+                        if (rgb == 0x424242) to = y >= 1 && y <= 3 ? Blue : Black; // barra de título / contorno e rótulos
+                        else if (rgb == 0xF0EFF1) to = Color.White;   // corpo
+                        else if (rgb == 0xC27D1A) to = Black;         // campos
+                    }
+                    else if (file == "module")
+                    {
+                        if (rgb == 0xF6F6F6 || rgb == 0xFFFFFF) to = Color.White; // fundo
+                        else if (rgb == 0xC27D1A || rgb == 0xD6AA6D)
+                        {
+                            // os dois blocos pequenos ficam em cima (até a metade), um de cada lado
+                            bool small = y < b.Height / 2, left = x < b.Width / 2, dark = rgb == 0xC27D1A;
+                            if (!small) to = dark ? Blue : LightBlue;
+                            else if (left) to = dark ? Green : LightGreen;
+                            else to = dark ? Purple : LightPurple;
+                        }
+                    }
+                    else if (file == "class")
+                    {
+                        if (rgb == 0xC27D1A) to = Green;
+                        else if (rgb == 0xD6AA6D) to = LightGreen;
+                    }
+                    if (to.HasValue) b.SetPixel(x, y, Color.FromArgb(c.A, to.Value));
+                }
+        }
+
+        // Pastas: todas com o bege da pasta de classes do vscode-icons (o da pasta comum) e, no canto,
+        // o ícone do que têm dentro: planilha, formulário, módulo ou classe. Referências não tem
+        // ícone novo: a pasta dela só troca o tom avermelhado pelo bege. kind: posição em folderKinds.
+        static Bitmap Folder(int kind, bool opened, int size)
+        {
+            string key = "folder:" + kind + (opened ? "o" : "") + "_" + size;
+            Bitmap b;
+            if (cache.TryGetValue(key, out b)) return b;
+            string suffix = opened ? "_opened" : "";
+            if (kind == 5)
+            {
+                Bitmap lib = Image(folderKinds[5] + suffix, size);
+                if (lib == null) return null;
+                b = new Bitmap(lib);
+                ShiftFolderHue(b);
+            }
+            else
+            {
+                Bitmap folder = Image("default_folder" + suffix, size);
+                if (folder == null) return null;
+                b = new Bitmap(folder);
+                Bitmap badge = null;
+                switch (kind)
+                {
+                    case 1: badge = Image(replaced[21], 32); break; // Microsoft Excel Objetos: a planilha
+                    case 2: badge = VbeFile(Form, 16) ?? Image(replaced[Form], 32); break;
+                    case 3: badge = VbeFile(Module, 16) ?? Image(replaced[Module], 32); break;
+                    case 4: badge = VbeFile(Class, 16) ?? Image(replaced[Class], 32); break;
+                }
+                if (badge != null) Stamp(b, badge);
+            }
+            cache[key] = b;
+            return b;
+        }
+
+        // O ícone reduzido no canto de baixo à direita, com 1 px de folga recortado da pasta
+        static void Stamp(Bitmap folder, Bitmap icon)
+        {
+            int size = folder.Width, bs = Math.Max(8, size * 5 / 8), ox = size - bs, oy = size - bs;
+            using (Bitmap small = new Bitmap(bs, bs, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (Graphics g = Graphics.FromImage(small))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(icon, new Rectangle(0, 0, bs, bs), 0, 0, icon.Width, icon.Height, GraphicsUnit.Pixel);
+                }
+                for (int y = 0; y < bs; y++)
+                    for (int x = 0; x < bs; x++)
+                    {
+                        if (small.GetPixel(x, y).A < 128) continue;
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int fx = ox + x + dx, fy = oy + y + dy;
+                                if (fx >= 0 && fy >= 0 && fx < size && fy < size) folder.SetPixel(fx, fy, Color.Transparent);
+                            }
+                    }
+                using (Graphics g = Graphics.FromImage(folder)) g.DrawImageUnscaled(small, ox, oy);
+            }
+        }
+
+        // O laranja-avermelhado da pasta de bibliotecas (matiz perto de 24°) vira o bege da pasta
+        // comum (36°); os livros, de outras cores, ficam como estão
+        static void ShiftFolderHue(Bitmap b)
+        {
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++)
+                {
+                    Color c = b.GetPixel(x, y);
+                    if (c.A == 0) continue;
+                    float h = c.GetHue(), s = c.GetSaturation(), l = c.GetBrightness();
+                    if (h < 12 || h > 32 || s < 0.15f) continue;
+                    b.SetPixel(x, y, Color.FromArgb(c.A, FromHsl(h + 12, s, l)));
+                }
+        }
+
+        static Color FromHsl(float h, float s, float l)
+        {
+            float q = l < 0.5f ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+            h /= 360f;
+            return Color.FromArgb(Channel(p, q, h + 1f / 3), Channel(p, q, h), Channel(p, q, h - 1f / 3));
+        }
+
+        static int Channel(float p, float q, float t)
+        {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            float v = t < 1f / 6 ? p + (q - p) * 6 * t : t < 0.5f ? q : t < 2f / 3 ? p + (q - p) * (2f / 3 - t) * 6 : p;
+            return Math.Max(0, Math.Min(255, (int)Math.Round(v * 255)));
+        }
+
+        // Ícones de 16 px desenhados pixel a pixel: ampliados só em múltiplos inteiros (2x a partir
+        // de 32 px), sem suavizar, e centralizados; esticados para 20 px ficariam borrados
+        static Bitmap Fit(Bitmap source, int size)
+        {
+            Bitmap b = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                int factor = Math.Max(1, size / Math.Max(1, source.Width));
+                int w = source.Width * factor, h = source.Height * factor;
+                if (w > size || h > size)
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(source, 0, 0, size, size);
+                }
+                else
+                {
+                    g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(source, (size - w) / 2, (size - h) / 2, w, h);
+                }
+            }
+            return b;
         }
 
         // ------------------------------------------------------------------

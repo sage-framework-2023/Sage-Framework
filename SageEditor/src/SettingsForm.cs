@@ -147,6 +147,8 @@ namespace SageEditor
                 delegate(bool on) { Settings.Icons = on; applyTheme(theme); }); // redesenha as abas
             AddOnOff(Strings.ColorDecorators, Strings.ColorDecoratorsDescription, Strings.ColorDecoratorsKeywords, Settings.ColorDecorators,
                 delegate(bool on) { Settings.ColorDecorators = on; applyTheme(theme); }); // redesenha o código
+            AddOnOff(Strings.IndentGuides, Strings.IndentGuidesDescription, Strings.IndentGuidesKeywords, Settings.IndentGuides,
+                delegate(bool on) { Settings.IndentGuides = on; applyTheme(theme); });
             AddOnOff(Strings.Explorer, Strings.ExplorerDescription, Strings.ExplorerKeywords, Settings.UnifiedExplorer,
                 delegate(bool on) { Settings.UnifiedExplorer = on; });
 
@@ -159,6 +161,8 @@ namespace SageEditor
             group = featureItems;
             AddOnOff(Strings.MultiCursor, Strings.MultiCursorDescription, Strings.MultiCursorKeywords, Settings.MultiCursor,
                 delegate(bool on) { Settings.MultiCursor = on; });
+            AddOnOff(Strings.LineContinuation, Strings.LineContinuationDescription, Strings.LineContinuationKeywords, Settings.LineContinuation,
+                delegate(bool on) { Settings.LineContinuation = on; });
             AddOnOff(Strings.FindBar, Strings.FindBarDescription, Strings.FindBarKeywords, Settings.FindBar,
                 delegate(bool on) { Settings.FindBar = on; });
             AddChoice(Strings.Errors, Strings.ErrorsDescription, Strings.ErrorsKeywords,

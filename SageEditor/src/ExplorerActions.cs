@@ -16,7 +16,7 @@ namespace SageEditor
     {
         const int vbext_ct_StdModule = 1, vbext_ct_ClassModule = 2, vbext_ct_MSForm = 3;
         static readonly int[] kinds = { vbext_ct_MSForm, vbext_ct_StdModule, vbext_ct_ClassModule };
-        static readonly string[] icons = { "file_type_xaml", "file_type_vba", "vba_class" };
+        static readonly int[] icons = { ProjectIcons.Form, ProjectIcons.Module, ProjectIcons.Class };
 
         static int hot = -1, pressed = -1;
         static Native.RECT lastRow;
@@ -135,13 +135,14 @@ namespace SageEditor
             return Math.Min(cx, row);
         }
 
-        // O ícone do Sage com um "+" no canto de baixo à direita, num círculo da cor do fundo
-        static Bitmap Icon(string name, int size, Color back, Color fore)
+        // O ícone do componente (no conjunto escolhido: ProjectIcons) com um "+" no canto de baixo à
+        // direita, num círculo da cor do fundo
+        static Bitmap Icon(int index, int size, Color back, Color fore)
         {
-            string key = name + "_" + size + "_" + back.ToArgb() + "_" + fore.ToArgb();
+            string key = index + "_" + size + "_" + back.ToArgb() + "_" + fore.ToArgb();
             Bitmap b;
             if (cache.TryGetValue(key, out b)) return b;
-            Bitmap source = ProjectIcons.Image(name, size);
+            Bitmap source = ProjectIcons.ForIndex(index, size);
             if (source == null) return null;
             b = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(b))

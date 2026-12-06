@@ -98,6 +98,8 @@ namespace SageEditor
             MultiCursor.Start(main);
             ColorDecorators.Vbe = vbe;
             ColorDecorators.Start(main);
+            IndentGuides.Vbe = vbe;
+            IndentGuides.Start(main);
             ProjectIcons.Start(main);
             UnifiedExplorer.Vbe = vbe;
             UnifiedExplorer.Start(main);
@@ -113,6 +115,8 @@ namespace SageEditor
             FindBar.Vbe = vbe;
             try { FindBar.Start(main); }
             catch (Exception ex) { Log.Error(ex); }
+            LineContinuation.Vbe = vbe;
+            LineContinuation.Start();
 
             menu = new SageMenu((object)vbe, new Action(OpenSettings));
             try { Syntax.Scan(vbe); }
@@ -124,7 +128,7 @@ namespace SageEditor
             {
                 try { LineNumbers.Poll(); }
                 catch (Exception) { } // VBE ocupado (ex.: executando código)
-                try { EditorTabs.Poll(); ThemeEngine.PollForms(); MultiCursor.Poll(); ColorDecorators.Poll(); ProjectIcons.Poll(); UnifiedExplorer.Poll(); }
+                try { EditorTabs.Poll(); ThemeEngine.PollForms(); MultiCursor.Poll(); ColorDecorators.Poll(); IndentGuides.Poll(); ProjectIcons.Poll(); UnifiedExplorer.Poll(); }
                 catch (Exception ex) { Log.Error(ex); }
                 try { TerminalWindow.Poll(); PanelLayout.Poll(); }
                 catch (Exception ex) { Log.Error(ex); }
@@ -153,9 +157,13 @@ namespace SageEditor
                 LineNumbers.Vbe = null;
                 MultiCursor.Shutdown();
                 FindBar.Shutdown();
+                LineContinuation.Shutdown();
+                LineContinuation.Vbe = null;
                 ErrorToTerminal.Shutdown();
                 FindBar.Vbe = null;
                 ColorDecorators.Shutdown();
+                IndentGuides.Shutdown();
+                IndentGuides.Vbe = null;
                 ProjectIcons.Shutdown();
                 UnifiedExplorer.Shutdown();
                 UnifiedExplorer.Vbe = null;
@@ -228,6 +236,23 @@ namespace SageEditor
             if (target.InvokeRequired) target.Invoke(toggle);
             else toggle();
             return true;
+        }
+
+        // Comentar e descomentar do SageShortcuts: com vários cursores, nas linhas de todos eles.
+        // false: só um cursor; o SageShortcuts comenta a seleção do VBE.
+        public bool ToggleComment(bool comment)
+        {
+            Control target = ui;
+            if (target == null) return false;
+            bool handled = false;
+            MethodInvoker run = delegate
+            {
+                try { handled = MultiCursor.ToggleComment(comment); }
+                catch (Exception ex) { Log.Error(ex); }
+            };
+            if (target.InvokeRequired) target.Invoke(run);
+            else run();
+            return handled;
         }
 
         // false: a janela não existe (ex.: controle não registrado); quem chamou usa o VBE
